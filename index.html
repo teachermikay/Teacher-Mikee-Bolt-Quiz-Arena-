@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>BoltQuiz Arena — Created by Teacher Mikee</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root {
+    --red-dark: #7a0e19;
+    --red-mid: #c02425;
+    --blue-dark: #06285c;
+    --blue-mid: #0a58ca;
+    --cyan: #00e5ff;
+    --gold: #ffc400;
+    --gold-deep: #b86200;
+    --coral: #ff4757;
+    --emerald: #2ed573;
+    --violet: #a55eea;
+    --text: #ffffff;
+    --muted: #dbe6ff;
+    --glass: rgba(11, 16, 42, 0.78);
+    --radius: 22px;
+    --font-ui: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-qa: 'Balsamiq Sans', 'Comic Sans MS', 'Segoe UI', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--font-ui); }
+  html, body {
+    min-height: 100vh;
+    color: var(--text);
+    overflow-x: hidden;
+    background: #0b0e23;
+  }
+
+  /* === 100% CSS FIRE VS ICE SUNBURST ARENA === */
+  .arena-bg {
+    position: fixed; inset: 0; z-index: 0; overflow: hidden;
+    background: linear-gradient(112deg, #b91c1c 0%, #6b153c 48%, #0c4a9e 52%, #0099d6 100%);
+  }
+  .arena-bg::before {
+    content: ""; position: absolute; inset: -60%;
+    background: repeating-conic-gradient(
+      rgba(255,255,255,0.085) 0deg 9deg,
+      transparent 9deg 20deg
+    );
+    animation: spinRays 55s linear infinite;
+  }
+  .arena-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 40%, transparent 25%, rgba(6, 9, 26, 0.65) 100%);
+  }
+  @keyframes spinRays { to { transform: rotate(360deg); } }
+
+  /* Floating CSS Embers */
+  .sparks { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+  .spark {
+    position: absolute; bottom: -20px; width: 6px; height: 14px; border-radius: 50%;
+    background: #ffd166; box-shadow: 0 0 12px #ff9100; opacity: 0;
+    animation: floatUp linear infinite;
+  }
+  .spark.ice { background: #90f1ef; box-shadow: 0 0 12px #00e5ff; }
+  @keyframes floatUp {
+    0% { transform: translateY(0) scale(0.7); opacity: 0; }
+    15% { opacity: 0.9; }
+    85% { opacity: 0.7; }
+    100% { transform: translateY(-108vh) scale(1.2); opacity: 0; }
+  }
+
+  /* Decorative Crackling SVG Lightning Bolts */
+  .bolt-side {
+    position: fixed; top: 0; height: 100vh; width: 90px; pointer-events: none; z-index: 1;
+    opacity: 0.6; filter: drop-shadow(0 0 12px #00e5ff);
+    animation: boltFlicker 4.5s infinite;
+  }
+  .bolt-left { left: 0; filter: drop-shadow(0 0 12px #ff9100); animation-delay: 1.5s; }
+  .bolt-right { right: 0; }
+  @keyframes boltFlicker {
+    0%, 88%, 92%, 96%, 100% { opacity: 0.28; }
+    89%, 94% { opacity: 0.95; }
+  }
+
+  body.low-fx .arena-bg::before,
+  body.low-fx .sparks,
+  body.low-fx .bolt-side { display: none; }
+  body.low-fx .card, body.low-fx header.topbar { backdrop-filter: none; background: rgba(14, 19, 50, 0.94); }
+
+  body.shake { animation: screenShake 0.42s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes screenShake {
+    10%, 90% { transform: translate3d(-4px, 0, 0); }
+    20%, 80% { transform: translate3d(7px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-9px, 0, 0); }
+    40%, 60% { transform: translate3d(9px, 0, 0); }
+  }
+
+  #fx-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 90; }
+  #lightning-flash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 95;
+    background: radial-gradient(circle, rgba(255,255,255,0.92), rgba(0,229,255,0.55) 45%, transparent 75%);
+    opacity: 0; transition: opacity 0.14s ease;
+  }
+  #lightning-flash.active { opacity: 1; }
+
+  .app { max-width: 1280px; margin: 0 auto; padding: clamp(10px, 2vw, 22px); position: relative; z-index: 2; }
+  .screen { display: none; animation: fadeUp 0.35s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  /* === TOP BAR === */
+  header.topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 16px; padding: 10px 16px;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 2px solid rgba(255,255,255,0.22); border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .brand-title {
+    font-size: clamp(1.1rem, 2.3vw, 1.55rem); font-weight: 900; letter-spacing: 1px;
+    background: linear-gradient(180deg, #fff6b7 0%, #ffc400 55%, #ff7b00 100%);
+    -webkit-background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 0 #2b0f00);
+  }
+  .brand-sub { font-size: 0.72rem; color: #ffe082; font-weight: 700; }
+  .top-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+
+  /* === CARDS === */
+  .card {
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 2px solid rgba(255,255,255,0.22); border-radius: var(--radius);
+    padding: clamp(16px, 2.4vw, 26px);
+    box-shadow: 0 16px 42px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.28);
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+
+  /* === GLOSSY 3D CLASH-STYLE PILL BUTTONS === */
+  .btn {
+    position: relative; overflow: hidden; border-radius: 999px;
+    border: 2px solid rgba(255,255,255,0.68);
+    padding: 12px 22px; font-weight: 900; letter-spacing: 0.3px;
+    font-size: clamp(0.9rem, 1.3vw, 1.05rem); cursor: pointer;
+    color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.35);
+    background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+    box-shadow: 0 6px 0 #075985, 0 12px 22px rgba(0,0,0,0.42), inset 0 2px 0 rgba(255,255,255,0.55);
+    transition: transform 90ms ease, box-shadow 90ms ease;
+  }
+  .btn::before {
+    content: ""; position: absolute; top: 3px; left: 12px; right: 12px; height: 42%;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.04));
+    pointer-events: none;
+  }
+  .btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,0.45), 0 4px 8px rgba(0,0,0,0.35); }
+
+  .btn-gold {
+    background: linear-gradient(180deg, #ffe066 0%, #ff9900 100%);
+    color: #2b1400; text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+    box-shadow: 0 6px 0 #9c4a00, 0 12px 22px rgba(0,0,0,0.45), inset 0 2px 0 rgba(255,255,255,0.75);
+  }
+  .btn-coral {
+    background: linear-gradient(180deg, #ff6b6b 0%, #d63031 100%);
+    box-shadow: 0 6px 0 #7f1d1d, 0 12px 22px rgba(0,0,0,0.42), inset 0 2px 0 rgba(255,255,255,0.5);
+  }
+  .btn-violet {
+    background: linear-gradient(180deg, #c084fc 0%, #7e22ce 100%);
+    box-shadow: 0 6px 0 #4c1d95, 0 12px 22px rgba(0,0,0,0.42), inset 0 2px 0 rgba(255,255,255,0.5);
+  }
+  .btn-emerald {
+    background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    color: #052e16; text-shadow: 0 1px 0 rgba(255,255,255,0.45);
+    box-shadow: 0 6px 0 #14532d, 0 12px 22px rgba(0,0,0,0.42), inset 0 2px 0 rgba(255,255,255,0.65);
+  }
+  .btn-ghost {
+    background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.38);
+    box-shadow: 0 4px 0 rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  .btn-sm { padding: 7px 14px; font-size: 0.82rem; box-shadow: 0 4px 0 rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.45); }
+
+  /* === HERO FORGED TITLE === */
+  .hero { text-align: center; padding: clamp(20px, 4vw, 44px) 16px; }
+  .hero-crest { width: clamp(92px, 14vw, 130px); height: clamp(92px, 14vw, 130px); margin: 0 auto 8px; filter: drop-shadow(0 10px 22px rgba(0,0,0,0.55)); animation: bob 3s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .title-forged {
+    font-size: clamp(2.4rem, 6.2vw, 4.5rem); font-weight: 900; line-height: 1.04; letter-spacing: 2px;
+    background: linear-gradient(180deg, #fff9c4 0%, #ffc400 48%, #ff6d00 100%);
+    -webkit-background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 0 #2c1000) drop-shadow(0 0 22px rgba(255,196,0,0.6));
+    margin-bottom: 8px;
+  }
+  .title-blue {
+    background: linear-gradient(180deg, #e0f7fa 0%, #00e5ff 55%, #0284c7 100%);
+    -webkit-background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 0 #05204a) drop-shadow(0 0 22px rgba(0,229,255,0.6));
+  }
+  .tagline { font-size: clamp(1rem, 2vw, 1.3rem); color: #fff; font-weight: 700; text-shadow: 0 2px 8px rgba(0,0,0,0.6); margin-bottom: 20px; }
+  .mode-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; max-width: 920px; margin: 0 auto 18px; }
+  .mode-card {
+    display: flex; align-items: center; gap: 12px; text-align: left;
+    padding: 14px 18px; border-radius: 999px; cursor: pointer;
+    border: 2px solid rgba(255,255,255,0.7); color: #fff;
+    position: relative; overflow: hidden;
+    box-shadow: 0 7px 0 rgba(0,0,0,0.45), 0 14px 28px rgba(0,0,0,0.45);
+    transition: transform 0.12s ease;
+  }
+  .mode-card:hover { transform: translateY(-3px); }
+  .mode-card:active { transform: translateY(4px); }
+  .mode-solo { background: linear-gradient(90deg, #d63031, #f39c12); }
+  .mode-team { background: linear-gradient(90deg, #8e44ad, #ec4899); }
+  .mode-live { background: linear-gradient(90deg, #0984e3, #00cec9); }
+  .mode-card h3 { font-size: 1.12rem; font-weight: 900; text-shadow: 0 2px 4px rgba(0,0,0,0.4); }
+  .mode-card p { font-size: 0.78rem; opacity: 0.92; }
+  .credit-pill {
+    display: inline-block; padding: 6px 18px; border-radius: 999px;
+    background: rgba(0,0,0,0.42); border: 1.5px solid rgba(255,196,0,0.6);
+    color: #ffe066; font-weight: 800; font-size: 0.88rem; margin-top: 8px;
+  }
+
+  /* === BALSAMIQ SANS STRICTLY FOR QUESTION & ANSWER TEXT === */
+  .qa-font, .q-text, .opt-text, .short-chip, .scramble-tile, .scramble-input {
+    font-family: var(--font-qa) !important;
+  }
+
+  /* === LOBBY & QR === */
+  .room-code-box {
+    font-size: clamp(2.1rem, 5vw, 3.6rem); font-weight: 900; letter-spacing: 8px;
+    color: var(--gold); text-shadow: 0 4px 0 #4a2100, 0 0 22px rgba(255,196,0,0.5);
+    padding: 8px 22px; border-radius: 18px; background: rgba(0,0,0,0.42);
+    border: 2.5px dashed var(--gold); display: inline-block; margin: 8px 0;
+  }
+  .qr-wrap { background: #fff; padding: 10px; border-radius: 16px; display: inline-block; margin: 8px auto; box-shadow: 0 8px 20px rgba(0,0,0,0.35); }
+  .player-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+  .player-chip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+    background: rgba(255,255,255,0.12); border: 1.5px solid rgba(0,229,255,0.45);
+    border-radius: 999px; font-weight: 800; animation: popIn 0.25s ease;
+  }
+  .kick-btn {
+    background: var(--coral); color: #fff; border: none; border-radius: 50%;
+    width: 20px; height: 20px; font-size: 0.72rem; font-weight: 900; cursor: pointer;
+  }
+  @keyframes popIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* === AVATAR PICKER === */
+  .avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0 14px; }
+  .avatar-opt {
+    background: rgba(255,255,255,0.08); border: 2px solid transparent; border-radius: 16px;
+    padding: 8px; cursor: pointer; text-align: center; transition: all 0.14s ease;
+  }
+  .avatar-opt.selected { border-color: var(--gold); background: rgba(255,196,0,0.2); transform: scale(1.06); box-shadow: 0 0 16px rgba(255,196,0,0.4); }
+  .avatar-opt svg { width: 48px; height: 48px; }
+
+  input, select, textarea {
+    width: 100%; padding: 10px 14px; border-radius: 14px;
+    border: 2px solid rgba(255,255,255,0.25); background: rgba(8,12,32,0.85);
+    color: var(--text); font-size: 0.98rem; margin-top: 5px; margin-bottom: 10px;
+  }
+  label { font-size: 0.85rem; font-weight: 800; color: var(--muted); }
+
+  /* === QUESTION & RAINBOW TIMER BAR === */
+  .q-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 900; background: rgba(255,196,0,0.22); border: 1px solid rgba(255,196,0,0.5); color: var(--gold); }
+  .timer-pill {
+    font-size: 1.45rem; font-weight: 900; padding: 6px 18px; border-radius: 999px;
+    background: rgba(0,229,255,0.2); border: 2px solid var(--cyan); color: #fff;
+  }
+  .timer-pill.urgent { border-color: var(--coral); background: rgba(255,71,87,0.35); animation: pulse 0.45s infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+  .timer-track { width: 100%; height: 14px; border-radius: 999px; background: rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.22); overflow: hidden; margin-bottom: 14px; }
+  .timer-fill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff4757, #ffc400, #2ed573, #00e5ff); transition: width 0.9s linear; }
+
+  .q-text { font-size: clamp(1.4rem, 3.2vw, 2.3rem); font-weight: 700; text-align: center; margin: 10px 0 16px; text-shadow: 0 3px 10px rgba(0,0,0,0.55); }
+  .q-img { max-height: 230px; max-width: 100%; border-radius: 16px; display: block; margin: 0 auto 14px; border: 3px solid rgba(255,255,255,0.35); }
+
+  /* === 3D ANSWER SLABS === */
+  .options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .opt-btn {
+    border: 2px solid rgba(255,255,255,0.55); border-radius: 20px; padding: clamp(16px, 2.4vw, 22px);
+    color: #fff; font-size: clamp(1.15rem, 2vw, 1.45rem); font-weight: 700;
+    cursor: pointer; text-align: left; display: flex; align-items: center; gap: 12px;
+    position: relative; overflow: hidden; transition: transform 0.1s ease, opacity 0.2s ease;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.35);
+  }
+  .opt-btn::before {
+    content: ""; position: absolute; top: 3px; left: 10px; right: 10px; height: 38%; border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.35), transparent); pointer-events: none;
+  }
+  .opt-0 { background: linear-gradient(180deg, #ff5e6c, #c0392b); box-shadow: 0 6px 0 #7a1c15; }
+  .opt-1 { background: linear-gradient(180deg, #3b82f6, #1d4ed8); box-shadow: 0 6px 0 #1e3a8a; }
+  .opt-2 { background: linear-gradient(180deg, #facc15, #d97706); color: #261400; text-shadow: none; box-shadow: 0 6px 0 #92400e; }
+  .opt-3 { background: linear-gradient(180deg, #4ade80, #16a34a); color: #052e16; text-shadow: none; box-shadow: 0 6px 0 #14532d; }
+  .opt-btn:hover { transform: translateY(-2px); filter: brightness(1.07); }
+  .opt-btn:active { transform: translateY(4px); }
+  .opt-btn.correct { outline: 5px solid #fff; box-shadow: 0 0 32px rgba(46,213,115,0.95); }
+  .opt-btn.dimmed { opacity: 0.35; }
+  .bar-fill { position: absolute; bottom: 0; left: 0; height: 9px; background: rgba(255,255,255,0.85); transition: width 0.5s ease; }
+
+  /* === WORD SCRAMBLE === */
+  .scramble-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px 0; }
+  .scramble-tile {
+    background: linear-gradient(180deg, #ffe066, #f59e0b); color: #2b1400;
+    font-size: 1.5rem; font-weight: 700; padding: 10px 16px; border-radius: 14px;
+    border: 2px solid #fff; box-shadow: 0 5px 0 #92400e;
+  }
+
+  /* === TEAM BATTLE BAR === */
+  .team-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .team-card {
+    padding: 10px 14px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.45);
+    display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.4);
+  }
+  .team-card.active-turn { outline: 4px solid var(--gold); box-shadow: 0 0 22px rgba(255,196,0,0.65); transform: scale(1.03); }
+
+  /* === POWERUP BAR === */
+  .powerup-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0; }
+
+  /* === PODIUM & TABLE === */
+  .podium { display: flex; justify-content: center; align-items: flex-end; gap: 14px; margin: 22px 0; min-height: 210px; }
+  .podium-slot { text-align: center; padding: 14px; border-radius: 18px 18px 0 0; min-width: 112px; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35); }
+  .podium-1 { height: 200px; border-color: var(--gold); background: linear-gradient(180deg, rgba(255,196,0,0.38), rgba(15,20,52,0.85)); }
+  .podium-2 { height: 160px; border-color: #cbd5e1; }
+  .podium-3 { height: 130px; border-color: #d97706; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.94rem; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.14); }
+  th { color: var(--gold); font-weight: 900; }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: var(--emerald); margin-right: 6px; }
+  footer { text-align: center; color: rgba(255,255,255,0.82); font-size: 0.82rem; font-weight: 700; margin-top: 18px; padding-bottom: 12px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+</style>
+</head>
+<body>
+<div class="arena-bg"></div>
+<div class="sparks" id="sparks-layer"></div>
+<svg class="bolt-side bolt-left" viewBox="0 0 100 600" fill="none">
+  <polyline points="50,0 22,130 58,150 18,300 54,320 12,470 48,490 25,600" stroke="#ffd166" stroke-width="4" stroke-linejoin="round"/>
+  <polyline points="50,0 22,130 58,150 18,300 54,320 12,470 48,490 25,600" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
+<svg class="bolt-side bolt-right" viewBox="0 0 100 600" fill="none">
+  <polyline points="50,0 78,120 42,145 82,290 46,315 88,465 52,485 75,600" stroke="#00e5ff" stroke-width="4" stroke-linejoin="round"/>
+  <polyline points="50,0 78,120 42,145 82,290 46,315 88,465 52,485 75,600" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
+<canvas id="fx-canvas"></canvas>
+<div id="lightning-flash"></div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand" onclick="goHome()">
+      <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
+        <defs><linearGradient id="crestG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffe066"/><stop offset="100%" stop-color="#ff6d00"/></linearGradient></defs>
+        <rect width="64" height="64" rx="16" fill="#0f173f" stroke="#00e5ff" stroke-width="3.5"/>
+        <path d="M36 9L15 36h14l-3 19 23-28H35l1-18z" fill="url(#crestG)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div class="brand-title">BOLTQUIZ ARENA</div>
+        <div class="brand-sub">Created by Teacher Mikee</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost btn-sm" id="fx-btn" onclick="toggleLowFX()">✨ FX: HIGH</button>
+      <button class="btn btn-ghost btn-sm" id="bgm-btn" onclick="toggleAudio()">🔊 Sound: ON</button>
+      <button class="btn btn-gold btn-sm" onclick="showScreen('builder')">📝 My Quiz</button>
+      <button class="btn btn-ghost btn-sm" onclick="showLastResults()">🏆 Last Scores</button>
+    </div>
+  </header>
+
+  <!-- HOME -->
+  <section id="screen-home" class="screen active">
+    <div class="hero">
+      <svg class="hero-crest" viewBox="0 0 140 140" fill="none">
+        <defs>
+          <linearGradient id="hFire" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe066"/><stop offset="100%" stop-color="#ff4757"/></linearGradient>
+          <linearGradient id="hIce" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0f7fa"/><stop offset="100%" stop-color="#0284c7"/></linearGradient>
+        </defs>
+        <path d="M70 12 L94 34 L122 22 L112 68 L70 128 L28 68 L18 22 L46 34 Z" fill="#131c4a" stroke="#ffc400" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M70 18 L70 122 L32 68 L24 30 L48 40 Z" fill="url(#hFire)" opacity="0.9"/>
+        <path d="M70 18 L70 122 L108 68 L116 30 L92 40 Z" fill="url(#hIce)" opacity="0.9"/>
+        <path d="M74 28 L48 74 H68 L62 108 L94 60 H72 Z" fill="#fff9c4" stroke="#2b1400" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+      <div class="title-forged">BOLTQUIZ <span class="title-blue">ARENA</span></div>
+      <p class="tagline">Think Fast. Strike First. Claim the Crown!</p>
+
+      <div class="mode-pills">
+        <div class="mode-card mode-solo" onclick="startSoloMode()">
+          <span style="font-size:2rem;">🛡️</span>
+          <div><h3>Solo Strike</h3><p>1 Player • Warm-up & Practice</p></div>
+        </div>
+        <div class="mode-card mode-team" onclick="showScreen('team-setup')">
+          <span style="font-size:2rem;">⚔️</span>
+          <div><h3>Team Battle</h3><p>On-Screen • 2 to 4 Teams</p></div>
+        </div>
+        <div class="mode-card mode-live" onclick="startHostSession()">
+          <span style="font-size:2rem;">📡</span>
+          <div><h3>Live Class Arena</h3><p>QR Code • Phones, iPads & Smartboard</p></div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px;">
+        <button class="btn btn-sm" onclick="showScreen('student-join')">📱 Join with Code</button>
+        <button class="btn btn-violet btn-sm" onclick="showScreen('remote-join')">🎮 Teacher Remote</button>
+        <button class="btn btn-emerald btn-sm" onclick="showScreen('builder')">📂 Import Word / PPT / PDF / Excel</button>
+      </div>
+      <div class="credit-pill">⚡ Created by Teacher Mikee • Zero Accounts • Elementary Safe</div>
+    </div>
+  </section>
+
+  <!-- TEAM BATTLE SETUP -->
+  <section id="screen-team-setup" class="screen">
+    <div class="card" style="max-width:600px;margin:0 auto;text-align:center;">
+      <h2 style="margin-bottom:8px;">⚔️ On-Screen Team Battle</h2>
+      <p style="color:var(--muted);margin-bottom:16px;">No student phones needed! Pick 2 to 4 teams and battle directly on the smartboard.</p>
+      <label>How many teams?</label>
+      <div style="display:flex;justify-content:center;gap:12px;margin:12px 0 18px;">
+        <button class="btn btn-gold" onclick="startTeamBattle(2)">2 Teams</button>
+        <button class="btn btn-violet" onclick="startTeamBattle(3)">3 Teams</button>
+        <button class="btn btn-emerald" onclick="startTeamBattle(4)">4 Teams</button>
+      </div>
+      <label>Seconds per question</label>
+      <input id="team-time" type="number" min="5" max="120" value="20" style="max-width:140px;text-align:center;margin:6px auto;" />
+    </div>
+  </section>
+
+  <!-- QUIZ BUILDER + MULTI-FORMAT IMPORT -->
+  <section id="screen-builder" class="screen">
+    <div class="card">
+      <div class="q-header">
+        <h2>📝 Quiz Builder & Smart Import / Export</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-emerald" onclick="exportQuizJSON()">⬇ Export Quiz (JSON)</button>
+          <label class="btn btn-sm btn-gold" style="margin:0;">
+            ⬆ Import Word / PPT / PDF / Excel / CSV / JSON
+            <input type="file" accept=".json,.csv,.xlsx,.xls,.docx,.pptx,.pdf" style="display:none;" onchange="importAnyQuizFile(event)" />
+          </label>
+          <button class="btn btn-sm btn-ghost" onclick="goHome()">🏠 Home</button>
+        </div>
+      </div>
+      <p style="color:var(--muted);font-size:0.86rem;margin-bottom:12px;" id="import-status">
+        Supports <b>.docx, .pptx, .pdf, .xlsx, .csv, .json</b> locally in your browser (nothing is uploaded). Paste an image with <b>Ctrl+V</b> anywhere on this screen to attach it!
+      </p>
+      <div class="grid-2">
+        <div>
+          <label>Question Type</label>
+          <select id="b-type" onchange="toggleBuilderFields()">
+            <option value="mc">Multiple Choice (4 Options)</option>
+            <option value="tf">True / False</option>
+            <option value="scramble">Word Scramble (Vocabulary)</option>
+            <option value="short">Short Answer / Class Poll</option>
+          </select>
+          <label>Question Prompt</label>
+          <textarea id="b-text" rows="2" class="qa-font" placeholder="e.g., What is the English word for 蘋果?"></textarea>
+          <label>Time Limit (seconds)</label>
+          <input id="b-time" type="number" min="5" max="120" value="20" />
+          <label>Question Image (Upload or Ctrl+V Paste)</label>
+          <input type="file" accept="image/*" onchange="handleBuilderImage(event)" />
+          <img id="b-img-preview" class="q-img" style="display:none;" />
+        </div>
+        <div>
+          <div id="b-mc-fields">
+            <label>Option A</label><input id="b-o0" class="qa-font" placeholder="Option A" />
+            <label>Option B</label><input id="b-o1" class="qa-font" placeholder="Option B" />
+            <label>Option C</label><input id="b-o2" class="qa-font" placeholder="Option C" />
+            <label>Option D</label><input id="b-o3" class="qa-font" placeholder="Option D" />
+            <label>Correct Option</label>
+            <select id="b-ans"><option value="0">Option A</option><option value="1">Option B</option><option value="2">Option C</option><option value="3">Option D</option></select>
+          </div>
+          <div id="b-tf-fields" style="display:none;">
+            <label>Correct Answer</label>
+            <select id="b-tf-ans"><option value="0">True</option><option value="1">False</option></select>
+          </div>
+          <div id="b-scramble-fields" style="display:none;">
+            <label>Target Word to Unscramble</label>
+            <input id="b-scramble-ans" class="qa-font" placeholder="e.g., LIGHTNING" />
+          </div>
+          <div id="b-short-fields" style="display:none;">
+            <label>Expected Answer (blank = open poll)</label>
+            <input id="b-short-ans" class="qa-font" placeholder="e.g., apple" />
+          </div>
+          <button class="btn btn-gold" style="width:100%;margin-top:6px;" onclick="addQuestion()">＋ Add Question to Deck</button>
+        </div>
+      </div>
+      <div class="q-header" style="margin-top:18px;">
+        <h3>Current Deck (<span id="deck-count">0</span> questions • auto-saved)</h3>
+        <button class="btn btn-sm btn-coral" onclick="resetDefaultDeck()">Reset Default Deck</button>
+      </div>
+      <div id="deck-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </section>
+
+  <!-- HOST LOBBY (LIVE QR ARENA) -->
+  <section id="screen-host-lobby" class="screen">
+    <div class="card" style="text-align:center;">
+      <p><span class="status-dot"></span><span id="host-status">Starting PeerJS room...</span></p>
+      <div class="room-code-box" id="room-code">----</div>
+      <div class="grid-2" style="margin-top:10px;">
+        <div>
+          <h3>📱 Students Scan to Join</h3>
+          <div class="qr-wrap" id="qr-student"></div>
+          <p style="font-size:0.82rem;color:var(--muted);">Or enter code above • Late joiners welcome!</p>
+        </div>
+        <div>
+          <h3>🎮 Teacher Remote QR</h3>
+          <div class="qr-wrap" id="qr-remote"></div>
+          <p style="font-size:0.82rem;color:var(--muted);">Control Start / Pause / Next / End from your phone.</p>
+        </div>
+      </div>
+      <div style="margin:16px 0;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;align-items:center;">
+        <label style="margin:0;">Default Time (sec): <input id="global-time" type="number" min="5" max="120" value="20" style="width:76px;display:inline;margin:0 0 0 6px;" /></label>
+        <button class="btn btn-gold" onclick="startLiveQuiz()">🚀 Start Live Game</button>
+        <button class="btn btn-ghost btn-sm" onclick="addDemoBot()">🤖 Add Demo Bot</button>
+      </div>
+      <h3>Players Joined (<span id="joined-count">0</span>)</h3>
+      <div class="player-grid" id="joined-list"></div>
+    </div>
+  </section>
+
+  <!-- HOST / SOLO / TEAM GAMEPLAY -->
+  <section id="screen-host-game" class="screen">
+    <div class="team-strip" id="team-strip" style="display:none;"></div>
+    <div class="card">
+      <div class="q-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge" id="h-mode-badge">LIVE</span>
+          <span class="badge" id="h-q-num">Q 1 / 1</span>
+          <span class="badge" style="color:#fff;background:rgba(0,229,255,0.22);border-color:var(--cyan);" id="h-ans-count">0 answered</span>
+        </div>
+        <div class="timer-pill" id="h-timer">20</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="useFreezeTime()">❄️ +5s Freeze</button>
+          <button class="btn btn-sm btn-ghost" id="h-pause-btn" onclick="togglePause()">⏸ Pause</button>
+          <button class="btn btn-sm btn-violet" onclick="revealLearningTime()">💡 Learning Time</button>
+          <button class="btn btn-sm btn-gold" onclick="nextQuestion()">⏭ Next</button>
+          <button class="btn btn-sm btn-coral" onclick="endGame()">🏁 End</button>
+        </div>
+      </div>
+      <div class="timer-track"><div class="timer-fill" id="h-timer-bar"></div></div>
+
+      <div class="powerup-bar" id="solo-powerups" style="display:none;">
+        <button class="btn btn-gold btn-sm" id="solo-double-btn" onclick="activateSoloDouble()">⚡ 2x Lightning Strike</button>
+        <button class="btn btn-emerald btn-sm" id="solo-shield-btn" onclick="activateSoloShield()">🛡️ Streak Shield</button>
+      </div>
+
+      <div class="q-text" id="h-q-text"></div>
+      <img id="h-q-img" class="q-img" style="display:none;" />
+      <div id="h-scramble-area" style="display:none;text-align:center;">
+        <div class="scramble-tiles" id="h-scramble-tiles"></div>
+        <div id="h-solo-scramble-in" style="max-width:340px;margin:10px auto;display:none;">
+          <input id="h-scramble-input" class="scramble-input" placeholder="Type unscrambled word..." style="text-align:center;font-size:1.25rem;" />
+          <button class="btn btn-gold" style="width:100%;" onclick="submitOnScreenScramble()">Submit Word</button>
+        </div>
+      </div>
+      <div class="options-grid" id="h-options"></div>
+      <div id="h-short-results" style="display:none;margin-top:14px;text-align:center;"></div>
+    </div>
+    <div class="card" style="margin-top:14px;" id="h-lb-card">
+      <h3>🏆 Live Leaderboard</h3>
+      <div id="h-leaderboard" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;"></div>
+    </div>
+  </section>
+
+  <!-- FINAL RESULTS -->
+  <section id="screen-results" class="screen">
+    <div class="card" style="text-align:center;">
+      <div class="title-forged" style="font-size:clamp(1.8rem,4.5vw,3.1rem);">🏆 ARENA CHAMPIONS!</div>
+      <div class="podium" id="podium"></div>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <button class="btn btn-emerald" onclick="exportResultsCSV()">⬇ Export Scores (CSV / Excel)</button>
+        <button class="btn btn-gold" onclick="goHome()">🔁 Back to Arena Hub</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Rank</th><th>Avatar</th><th>Seat #</th><th>English Name</th><th>Correct</th><th>Wrong</th><th>Total Score</th></tr></thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- STUDENT JOIN -->
+  <section id="screen-student-join" class="screen">
+    <div class="card" style="max-width:480px;margin:0 auto;">
+      <h2>📱 Join BoltQuiz Arena</h2>
+      <label>Room Code (房間代碼)</label>
+      <input id="s-code" maxlength="6" placeholder="e.g., BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
+      <div class="grid-2">
+        <div><label>Seat Number (座號)</label><input id="s-seat" placeholder="e.g., 12" /></div>
+        <div><label>English Name (英文名字)</label><input id="s-name" placeholder="e.g., Mia" /></div>
+      </div>
+      <label>Choose Your Hero Avatar</label>
+      <div class="avatar-grid" id="avatar-picker"></div>
+      <button class="btn btn-gold" style="width:100%;" onclick="joinAsStudent()">⚡ Enter Arena</button>
+      <p id="s-join-msg" style="color:var(--gold);margin-top:10px;text-align:center;font-weight:800;"></p>
+    </div>
+  </section>
+
+  <!-- STUDENT PLAY -->
+  <section id="screen-student-play" class="screen">
+    <div class="card" style="max-width:560px;margin:0 auto;text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div id="s-profile" style="font-weight:900;"></div>
+        <div class="badge" id="s-score-badge">0 pts</div>
+      </div>
+      <div class="powerup-bar">
+        <button class="btn btn-gold btn-sm" id="s-double-btn" style="display:none;" onclick="activateStudentDouble()">⚡ 2x Strike</button>
+        <button class="btn btn-emerald btn-sm" id="s-shield-btn" style="display:none;" onclick="activateStudentShield()">🛡️ Shield</button>
+      </div>
+      <h2 id="s-prompt" class="qa-font" style="margin:12px 0 16px;">Waiting for Teacher Mikee to start...</h2>
+      <div id="s-scramble-tiles" class="scramble-tiles"></div>
+      <div id="s-controls"></div>
+      <p id="s-feedback" style="margin-top:14px;font-weight:900;font-size:1.15rem;"></p>
+    </div>
+  </section>
+
+  <!-- TEACHER REMOTE -->
+  <section id="screen-remote-join" class="screen">
+    <div class="card" style="max-width:420px;margin:0 auto;text-align:center;">
+      <h2>🎮 Teacher Remote</h2>
+      <label>Room Code</label>
+      <input id="r-code" maxlength="6" placeholder="BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
+      <button class="btn btn-violet" style="width:100%;" onclick="connectRemote()">Connect Remote</button>
+      <p id="r-status" style="margin-top:10px;color:var(--muted);"></p>
+      <div id="r-pad" style="display:none;margin-top:16px;flex-direction:column;gap:10px;">
+        <button class="btn btn-gold" onclick="sendRemote('start')">🚀 Start Game</button>
+        <button class="btn" onclick="sendRemote('freeze')">❄️ +5s Time Freeze</button>
+        <button class="btn btn-ghost" onclick="sendRemote('pause')">⏸ Pause / Resume</button>
+        <button class="btn btn-violet" onclick="sendRemote('reveal')">💡 Learning Time</button>
+        <button class="btn btn-emerald" onclick="sendRemote('next')">⏭ Next Question</button>
+        <button class="btn btn-coral" onclick="sendRemote('end')">🏁 End Game</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>BoltQuiz Arena • Created by Teacher Mikee • Single-File Offline-Safe HTML5 Game</footer>
+</div>
+
+<script>
+// === 0. SPAWN CSS EMBERS ===
+(function spawnSparks(){
+  const layer = document.getElementById('sparks-layer');
+  for (let i=0;i<28;i++){
+    const s = document.createElement('div');
+    s.className = 'spark' + (i%2===0 ? ' ice' : '');
+    s.style.left = Math.random()*100 + 'vw';
+    s.style.animationDuration = (5 + Math.random()*7) + 's';
+    s.style.animationDelay = (Math.random()*6) + 's';
+    layer.appendChild(s);
+  }
+})();
+
+// === 1. SHADED INLINE-SVG HERO AVATARS ===
+const AVATARS = [
+  { name:'VoltBot', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="av1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/></linearGradient></defs><rect x="11" y="18" width="42" height="36" rx="12" fill="url(#av1)" stroke="#e0f7fa" stroke-width="2.5"/><rect x="17" y="26" width="30" height="14" rx="7" fill="#0b1335"/><circle cx="25" cy="33" r="4" fill="#00e5ff"/><circle cx="39" cy="33" r="4" fill="#00e5ff"/><path d="M32 6v12" stroke="#ffc400" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="6" r="5" fill="#ffe066"/></svg>` },
+  { name:'ShibaKnight', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="av2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs><polygon points="12,28 19,8 30,22" fill="#b45309"/><polygon points="52,28 45,8 34,22" fill="#b45309"/><circle cx="32" cy="36" r="20" fill="url(#av2)" stroke="#fff3c4" stroke-width="2"/><ellipse cx="32" cy="43" rx="12" ry="9" fill="#fff7ed"/><circle cx="24" cy="33" r="3.2" fill="#1e293b"/><circle cx="40" cy="33" r="3.2" fill="#1e293b"/><circle cx="32" cy="39" r="3" fill="#1e293b"/></svg>` },
+  { name:'AstroPal', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="av3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#av3)" stroke="#00e5ff" stroke-width="2.5"/><rect x="14" y="21" width="36" height="22" rx="11" fill="#0f172a"/><path d="M21 28c5-4 13-4 18 0" stroke="#00e5ff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>` },
+  { name:'Draco', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="av4" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs><path d="M14 12l9 13h18l9-13-4 24c0 12-8 20-14 20s-14-8-14-20z" fill="url(#av4)" stroke="#dcfce7" stroke-width="2"/><circle cx="24" cy="34" r="3.8" fill="#ffe066"/><circle cx="40" cy="34" r="3.8" fill="#ffe066"/><path d="M26 44l6-4 6 4" stroke="#fff" stroke-width="2.8" fill="none"/></svg>` },
+  { name:'NovaCat', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="av5" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#7e22ce"/></linearGradient></defs><polygon points="12,30 16,9 29,22" fill="#581c87"/><polygon points="52,30 48,9 35,22" fill="#581c87"/><circle cx="32" cy="36" r="19" fill="url(#av5)" stroke="#f3e8ff" stroke-width="2"/><circle cx="25" cy="34" r="3.4" fill="#fff"/><circle cx="39" cy="34" r="3.4" fill="#fff"/><polygon points="29,40 35,40 32,44" fill="#ffc400"/></svg>` },
+  { name:'Blaze', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="av6" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe066"/><stop offset="55%" stop-color="#ff6d00"/><stop offset="100%" stop-color="#b91c1c"/></linearGradient></defs><path d="M32 6c12 14 21 22 21 35a21 21 0 11-42 0c0-10 7-18 11-24 1 6 5 8 5 8s4-8 5-19z" fill="url(#av6)" stroke="#fff" stroke-width="2"/><circle cx="25" cy="38" r="3" fill="#fff"/><circle cx="39" cy="38" r="3" fill="#fff"/></svg>` },
+  { name:'Panda', svg:`<svg viewBox="0 0 64 64"><circle cx="15" cy="17" r="9" fill="#0f172a"/><circle cx="49" cy="17" r="9" fill="#0f172a"/><circle cx="32" cy="35" r="21" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><ellipse cx="23" cy="34" rx="6" ry="5.5" fill="#0f172a"/><ellipse cx="41" cy="34" rx="6" ry="5.5" fill="#0f172a"/><circle cx="23" cy="33" r="2.2" fill="#00e5ff"/><circle cx="41" cy="33" r="2.2" fill="#00e5ff"/><circle cx="32" cy="43" r="3" fill="#0f172a"/></svg>` },
+  { name:'Thunder', svg:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#1e1b4b" stroke="#ffc400" stroke-width="3.5"/><path d="M36 10L16 35h13l-2 19 21-26H34l2-18z" fill="#ffe066" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>` }
+];
+
+// === 2. MULTI-CHANNEL WEB AUDIO ENGINE (Drums + Dynamic BPM BGM + Layered SFX) ===
+let audioCtx = null, masterComp = null, soundOn = true, bgmTimer = null, bgmStep = 0, currentBPM = 108;
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterComp = audioCtx.createDynamicsCompressor();
+    masterComp.threshold.value = -14; masterComp.ratio.value = 6;
+    masterComp.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTone(freq, dur, type='triangle', vol=0.14, delay=0) {
+  if (!soundOn || !audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+  g.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + dur);
+  o.connect(g); g.connect(masterComp);
+  o.start(audioCtx.currentTime + delay); o.stop(audioCtx.currentTime + delay + dur);
+}
+function playKick(vol=0.22) {
+  if (!soundOn || !audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.setValueAtTime(145, audioCtx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(42, audioCtx.currentTime + 0.13);
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.16);
+  o.connect(g); g.connect(masterComp);
+  o.start(); o.stop(audioCtx.currentTime + 0.17);
+}
+function playNoise(dur=0.05, vol=0.07, hpFreq=5500) {
+  if (!soundOn || !audioCtx) return;
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+  const data = buf.getChannelData(0); for (let i=0;i<data.length;i++) data[i] = Math.random()*2-1;
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hpFreq;
+  const g = audioCtx.createGain(); g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  src.connect(f); f.connect(g); g.connect(masterComp);
+  src.start();
+}
+const sfx = {
+  join: () => { initAudio(); playTone(523,0.1,'triangle',0.15); playTone(784,0.14,'triangle',0.15,0.07); },
+  correct: (streak=1) => { initAudio(); const shift = Math.min(streak-1, 6)*28; playTone(523+shift,0.12,'triangle',0.16); playTone(659+shift,0.12,'triangle',0.16,0.08); playTone(784+shift,0.22,'triangle',0.18,0.16); playTone(1046+shift,0.25,'sine',0.12,0.22); },
+  wrong: () => { initAudio(); playTone(210,0.2,'sawtooth',0.1); playTone(155,0.28,'sawtooth',0.11,0.12); },
+  zap: () => { initAudio(); playNoise(0.18,0.16,1800); playTone(980,0.08,'sawtooth',0.12); playTone(320,0.18,'square',0.1,0.06); playKick(0.28); },
+  freeze: () => { initAudio(); [1046,1318,1567,2093].forEach((f,i)=>playTone(f,0.18,'sine',0.09,i*0.05)); },
+  tick: () => { initAudio(); playTone(900,0.04,'square',0.08); },
+  win: () => { initAudio(); playNoise(0.22,0.08,1200); [523,659,784,1046,1318].forEach((f,i)=>playTone(f,0.34,'triangle',0.18,0.2+i*0.1)); }
+};
+function startBGM(bpm=108) {
+  stopBGM(); if (!soundOn) return; initAudio(); currentBPM = bpm;
+  const bass = [130.8, 130.8, 146.8, 164.8, 174.6, 164.8, 146.8, 196.0];
+  const arp = [523, 659, 784, 659, 587, 698, 880, 784];
+  const stepMs = (60 / bpm / 2) * 1000;
+  bgmTimer = setInterval(() => {
+    if (!soundOn || !audioCtx) return;
+    const s = bgmStep % 8;
+    if (s % 2 === 0) playKick(0.14);
+    else playNoise(0.04, 0.04, 6500);
+    if (s === 4) playNoise(0.09, 0.06, 1600);
+    playTone(bass[s], 0.14, 'sawtooth', 0.045);
+    playTone(arp[s], 0.11, 'triangle', 0.035);
+    bgmStep++;
+  }, stepMs);
+}
+function stopBGM() { if (bgmTimer) clearInterval(bgmTimer); bgmTimer = null; }
+function toggleAudio() {
+  soundOn = !soundOn;
+  document.getElementById('bgm-btn').textContent = soundOn ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+  if (soundOn) startBGM(currentBPM); else stopBGM();
+}
+function toggleLowFX() {
+  document.body.classList.toggle('low-fx');
+  const low = document.body.classList.contains('low-fx');
+  document.getElementById('fx-btn').textContent = low ? '⚡ FX: LOW' : '✨ FX: HIGH';
+}
+
+// === 3. CONFETTI & LIGHTNING FX ===
+const canvas = document.getElementById('fx-canvas'), ctx = canvas.getContext('2d');
+let particles = [];
+function resizeCanvas() { canvas.width = innerWidth; canvas.height = innerHeight; }
+window.addEventListener('resize', resizeCanvas); resizeCanvas();
+function burstConfetti(count=90) {
+  const colors = ['#00e5ff','#ffc400','#ff4757','#2ed573','#a55eea','#ffffff'];
+  for (let i=0;i<count;i++) particles.push({ x:canvas.width/2, y:canvas.height*0.42, vx:(Math.random()-0.5)*17, vy:(Math.random()-0.75)*18, s:Math.random()*9+4, c:colors[i%colors.length], life:1 });
+}
+function flashLightning() {
+  const el = document.getElementById('lightning-flash'); el.classList.add('active'); sfx.zap();
+  document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+  setTimeout(()=>el.classList.remove('active'), 160);
+}
+(function loop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles = particles.filter(p=>p.life>0);
+  particles.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.36; p.life-=0.015; ctx.globalAlpha=p.life; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s*0.6); });
+  ctx.globalAlpha=1; requestAnimationFrame(loop);
+})();
+
+// === 4. STATE & LOCALSTORAGE BACKUPS ===
+const DEFAULT_DECK = [
+  { type:'mc', text:'Which planet is known as the Red Planet?', options:['Venus','Mars','Jupiter','Mercury'], answer:1, time:20, img:'' },
+  { type:'tf', text:'True or False: Penguins live at the North Pole.', options:['True','False'], answer:1, time:15, img:'' },
+  { type:'scramble', text:'Unscramble the English word for "閃電"!', options:[], answer:'LIGHTNING', time:22, img:'' },
+  { type:'mc', text:'What is the English word for "貓頭鷹"?', options:['Eagle','Owl','Duck','Sparrow'], answer:1, time:20, img:'' },
+  { type:'short', text:'Type one English word for your favorite fruit!', options:[], answer:'', time:25, img:'' }
+];
+let deck = JSON.parse(localStorage.getItem('boltquiz_deck') || 'null') || JSON.parse(JSON.stringify(DEFAULT_DECK));
+function saveDeck() { localStorage.setItem('boltquiz_deck', JSON.stringify(deck)); }
+
+let gameMode = 'live'; // 'solo' | 'team' | 'live'
+let peer = null, roomCode = '', hostConns = {}, players = {}, currentQ = -1, qTimer = null, timeLeft = 20, maxTime = 20, paused = false, phase = 'lobby', answersThisQ = {};
+let soloDoubleArmed = false, soloShieldArmed = false, teamTurnIdx = 0, teamList = [];
+let studentConn = null, remoteConn = null, myAvatar = 0, myPowerDouble = false, myPowerShield = false, myDoubleArmed = false, myShieldArmed = false, builderImgData = '';
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+  if (id === 'builder') renderDeck();
+}
+function goHome() { clearInterval(qTimer); stopBGM(); showScreen('home'); }
+
+// === 5. BUILDER + SMART MULTI-FORMAT IMPORT (DOCX, PPTX, PDF, XLSX, CSV, JSON) ===
+function toggleBuilderFields() {
+  const t = document.getElementById('b-type').value;
+  document.getElementById('b-mc-fields').style.display = t==='mc'?'block':'none';
+  document.getElementById('b-tf-fields').style.display = t==='tf'?'block':'none';
+  document.getElementById('b-scramble-fields').style.display = t==='scramble'?'block':'none';
+  document.getElementById('b-short-fields').style.display = t==='short'?'block':'none';
+}
+function handleBuilderImage(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader(); r.onload = () => { builderImgData = r.result; const im = document.getElementById('b-img-preview'); im.src=builderImgData; im.style.display='block'; }; r.readAsDataURL(f);
+}
+window.addEventListener('paste', e => {
+  if (!document.getElementById('screen-builder').classList.contains('active')) return;
+  const item = [...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));
+  if (item) { const r = new FileReader(); r.onload = () => { builderImgData = r.result; const im = document.getElementById('b-img-preview'); im.src=builderImgData; im.style.display='block'; }; r.readAsDataURL(item.getAsFile()); }
+});
+function addQuestion() {
+  const type = document.getElementById('b-type').value, text = document.getElementById('b-text').value.trim(), time = parseInt(document.getElementById('b-time').value)||20;
+  if (!text) return alert('Please enter a question prompt.');
+  let q = { type, text, time, img: builderImgData, options:[], answer:0 };
+  if (type==='mc') { q.options=[0,1,2,3].map(i=>document.getElementById('b-o'+i).value.trim()||('Option '+(i+1))); q.answer=parseInt(document.getElementById('b-ans').value); }
+  else if (type==='tf') { q.options=['True','False']; q.answer=parseInt(document.getElementById('b-tf-ans').value); }
+  else if (type==='scramble') { q.answer=(document.getElementById('b-scramble-ans').value.trim()||'BOLT').toUpperCase(); }
+  else { q.answer=document.getElementById('b-short-ans').value.trim(); }
+  deck.push(q); saveDeck(); builderImgData=''; document.getElementById('b-text').value=''; document.getElementById('b-img-preview').style.display='none';
+  renderDeck(); sfx.join();
+}
+function resetDefaultDeck() { deck = JSON.parse(JSON.stringify(DEFAULT_DECK)); saveDeck(); renderDeck(); }
+function renderDeck() {
+  document.getElementById('deck-count').textContent = deck.length;
+  document.getElementById('deck-list').innerHTML = deck.map((q,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 14px;background:rgba(255,255,255,0.08);border-radius:14px;"><span class="qa-font"><b>Q${i+1}</b> [${q.type.toUpperCase()}] ${q.text} <small style="opacity:0.75">(${q.time||20}s)</small></span><button class="btn btn-sm btn-coral" onclick="deck.splice(${i},1);saveDeck();renderDeck()">✕</button></div>`).join('');
+}
+function exportQuizJSON() {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(deck,null,2)],{type:'application/json'})); a.download='boltquiz-deck.json'; a.click();
+}
+
+// Smart text-to-quiz parser for Word / PPT / PDF extracted text
+function parseSmartQuizText(rawText) {
+  const lines = rawText.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const parsed = []; let cur = null;
+  const flush = () => { if (cur && cur.text) { if (cur.options.length===0 && cur.type==='mc') cur.type='short'; parsed.push(cur); } cur = null; };
+  for (const line of lines) {
+    if (/^(Q\d+|Question\s*\d+|\d+[\.\)])\s+/i.test(line)) {
+      flush();
+      cur = { type:'mc', text:line.replace(/^(Q\d+|Question\s*\d+|\d+[\.\)])\s+/i,'').trim(), options:[], answer:0, time:20, img:'' };
+    } else if (/^[A-D][\.\)]\s+/i.test(line) && cur) {
+      cur.options.push(line.replace(/^[A-D][\.\)]\s+/i,'').trim());
+    } else if (/^(Answer|Ans|Correct)\s*[:\-]\s*/i.test(line) && cur) {
+      const a = line.replace(/^(Answer|Ans|Correct)\s*[:\-]\s*/i,'').trim();
+      const idx = ['A','B','C','D'].indexOf(a.toUpperCase()[0]);
+      if (idx >= 0 && cur.options.length >= 2) cur.answer = idx;
+      else if (/^true$/i.test(a)) { cur.type='tf'; cur.options=['True','False']; cur.answer=0; }
+      else if (/^false$/i.test(a)) { cur.type='tf'; cur.options=['True','False']; cur.answer=1; }
+      else cur.answer = a;
+    } else if (!cur) {
+      cur = { type:'mc', text:line, options:[], answer:0, time:20, img:'' };
+    }
+  }
+  flush();
+  return parsed;
+}
+
+async function importAnyQuizFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const status = document.getElementById('import-status');
+  const ext = file.name.split('.').pop().toLowerCase();
+  status.textContent = `⏳ Reading ${file.name} locally...`;
+  try {
+    let imported = [];
+    if (ext === 'json') {
+      imported = JSON.parse(await file.text());
+    } else if (ext === 'csv') {
+      const rows = (await file.text()).split(/\r?\n/).filter(Boolean).slice(1);
+      imported = rows.map(l => { const c = l.split(','); return { type:c[0]||'mc', text:c[1]||'', options:[c[2]||'',c[3]||'',c[4]||'',c[5]||''].filter(Boolean), answer:isNaN(c[6])?(c[6]||''):parseInt(c[6]), time:parseInt(c[7])||20, img:'' }; });
+    } else if (ext === 'xlsx' || ext === 'xls') {
+      const wb = XLSX.read(await file.arrayBuffer(), { type:'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1 }).slice(1);
+      imported = rows.filter(r=>r[1]||r[0]).map(c => ({ type:c[0]||'mc', text:String(c[1]||c[0]), options:[c[2],c[3],c[4],c[5]].filter(Boolean).map(String), answer:isNaN(c[6])?(c[6]||0):parseInt(c[6]), time:parseInt(c[7])||20, img:'' }));
+    } else if (ext === 'docx') {
+      const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      imported = parseSmartQuizText(res.value);
+    } else if (ext === 'pdf') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      let text = '';
+      for (let p=1; p<=pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        text += content.items.map(it=>it.str).join('\n') + '\n';
+      }
+      imported = parseSmartQuizText(text);
+    } else if (ext === 'pptx') {
+      const text = await file.text();
+      const matches = [...text.matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(m=>m[1]);
+      imported = parseSmartQuizText(matches.join('\n'));
+    }
+    if (!imported.length) throw new Error('No clear questions found.');
+    deck = imported; saveDeck(); renderDeck(); sfx.correct();
+    status.innerHTML = `✅ Successfully imported <b>${deck.length} questions</b> from <b>${file.name}</b>!`;
+  } catch (err) {
+    status.textContent = `⚠️ Could not auto-parse ${file.name}. For best accuracy, use "Q1. ...", "A. ...", "Answer: A" format or CSV/Excel.`;
+  }
+}
+
+// === 6. MODES: SOLO, TEAM BATTLE, LIVE QR ARENA ===
+function startSoloMode() {
+  initAudio(); startBGM(128); gameMode = 'solo';
+  players = { solo: { id:'solo', seat:'1', name:'Hero', avatar:0, score:0, correct:0, wrong:0, streak:0 } };
+  soloDoubleArmed = false; soloShieldArmed = false;
+  document.getElementById('team-strip').style.display = 'none';
+  document.getElementById('h-mode-badge').textContent = '🛡️ SOLO STRIKE';
+  currentQ = -1; nextQuestion();
+}
+
+function startTeamBattle(count) {
+  initAudio(); startBGM(128); gameMode = 'team';
+  const defs = [
+    { id:'t0', seat:'T1', name:'Fire Red', avatar:5, color:'#ff4757' },
+    { id:'t1', seat:'T2', name:'Ice Blue', avatar:0, color:'#00e5ff' },
+    { id:'t2', seat:'T3', name:'Solar Gold', avatar:1, color:'#ffc400' },
+    { id:'t3', seat:'T4', name:'Emerald', avatar:3, color:'#2ed573' }
+  ];
+  players = {}; teamList = defs.slice(0, count); teamTurnIdx = 0;
+  teamList.forEach(t => players[t.id] = { ...t, score:0, correct:0, wrong:0, streak:0 });
+  document.getElementById('team-strip').style.display = 'grid';
+  document.getElementById('h-mode-badge').textContent = `⚔️ TEAM BATTLE (${count})`;
+  currentQ = -1; nextQuestion();
+}
+
+function renderTeamStrip() {
+  if (gameMode !== 'team') return;
+  document.getElementById('team-strip').innerHTML = teamList.map((t,i)=>{
+    const p = players[t.id];
+    return `<div class="team-card ${i===teamTurnIdx?'active-turn':''}" style="border-color:${t.color};"><div style="width:36px;height:36px;">${AVATARS[t.avatar].svg}</div><div><div style="font-weight:900;font-size:0.9rem;">${t.name} ${i===teamTurnIdx?'◀ TURN':''}</div><div style="color:${t.color};font-weight:900;font-size:1.15rem;">${p.score} pts</div></div></div>`;
+  }).join('');
+}
+
+function genCode() { const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({length:4},()=>c[Math.floor(Math.random()*c.length)]).join(''); }
+function startHostSession() {
+  initAudio(); startBGM(108); gameMode = 'live';
+  roomCode = genCode(); players = {}; currentQ = -1; phase = 'lobby'; hostConns = {};
+  document.getElementById('team-strip').style.display = 'none';
+  document.getElementById('h-mode-badge').textContent = '📡 LIVE ARENA';
+  document.getElementById('room-code').textContent = roomCode;
+  document.getElementById('joined-list').innerHTML = ''; document.getElementById('joined-count').textContent = '0';
+  showScreen('host-lobby');
+  const baseUrl = location.href.split('?')[0];
+  document.getElementById('qr-student').innerHTML = ''; document.getElementById('qr-remote').innerHTML = '';
+  new QRCode(document.getElementById('qr-student'), { text: `${baseUrl}?join=${roomCode}`, width: 140, height: 140 });
+  new QRCode(document.getElementById('qr-remote'), { text: `${baseUrl}?remote=${roomCode}`, width: 140, height: 140 });
+  if (peer) peer.destroy();
+  peer = new Peer('BOLTQUIZ-' + roomCode);
+  peer.on('open', () => document.getElementById('host-status').textContent = 'Room Live! Students can scan QR code.');
+  peer.on('error', () => document.getElementById('host-status').textContent = 'Offline mode ready — click Add Demo Bot to test.');
+  peer.on('connection', conn => {
+    conn.on('data', msg => handleHostMessage(conn, msg));
+    conn.on('close', () => { delete hostConns[conn.peer]; });
+  });
+}
+function handleHostMessage(conn, msg) {
+  if (msg.type === 'join') {
+    hostConns[conn.peer] = conn;
+    // Restore score if reconnecting
+    const existing = Object.values(players).find(p => p.seat===msg.seat && p.name===msg.name);
+    if (existing) { delete players[existing.id]; existing.id = conn.peer; players[conn.peer] = existing; }
+    else players[conn.peer] = { id:conn.peer, seat:msg.seat, name:msg.name, avatar:msg.avatar, score:0, correct:0, wrong:0, streak:0 };
+    sfx.join(); renderLobbyPlayers();
+    conn.send({ type:'joined', score: players[conn.peer].score });
+    if (phase === 'question') conn.send({ type:'question', q: publicQ(deck[currentQ]) });
+  } else if (msg.type === 'answer' && phase === 'question') {
+    recordAnswer(conn.peer, msg.value, msg.doublePts, msg.shield);
+  } else if (msg.type === 'remote-cmd') {
+    if (msg.cmd==='start') startLiveQuiz();
+    else if (msg.cmd==='freeze') useFreezeTime();
+    else if (msg.cmd==='pause') togglePause();
+    else if (msg.cmd==='reveal') revealLearningTime();
+    else if (msg.cmd==='next') nextQuestion();
+    else if (msg.cmd==='end') endGame();
+  }
+}
+function kickPlayer(id) { delete players[id]; if (hostConns[id]) { hostConns[id].close(); delete hostConns[id]; } renderLobbyPlayers(); }
+function renderLobbyPlayers() {
+  const list = Object.values(players);
+  document.getElementById('joined-count').textContent = list.length;
+  document.getElementById('joined-list').innerHTML = list.map(p=>`<div class="player-chip"><span style="width:26px;height:26px;display:inline-block;">${AVATARS[p.avatar]?.svg||''}</span>#${p.seat} ${p.name}<button class="kick-btn" onclick="kickPlayer('${p.id}')">✕</button></div>`).join('');
+}
+function addDemoBot() {
+  const id = 'bot-' + Math.random().toString(36).slice(2,6);
+  const names = ['Leo','Mia','Kai','Chloe','Ethan','Hana','Noah','Ruby'];
+  players[id] = { id, seat: Math.floor(Math.random()*30)+1, name: names[Math.floor(Math.random()*names.length)], avatar: Math.floor(Math.random()*AVATARS.length), score:0, correct:0, wrong:0, streak:0 };
+  sfx.join(); renderLobbyPlayers();
+}
+function broadcast(payload) { Object.values(hostConns).forEach(c=>{ try{c.send(payload);}catch{} }); }
+function shuffleWord(w) { return w.split('').sort(()=>Math.random()-0.5).join(''); }
+function publicQ(q) { return { type:q.type, text:q.text, options:q.options, scrambled: q.type==='scramble' ? shuffleWord(String(q.answer)) : '' }; }
+
+function startLiveQuiz() { if (!deck.length) return alert('Add a question first!'); startBGM(128); currentQ = -1; nextQuestion(); }
+
+function nextQuestion() {
+  clearInterval(qTimer); currentQ++;
+  if (currentQ >= deck.length) return endGame();
+  if (gameMode === 'team' && currentQ > 0) teamTurnIdx = (teamTurnIdx + 1) % teamList.length;
+  phase = 'question'; paused = false; answersThisQ = {};
+  const q = deck[currentQ];
+  maxTime = q.time || parseInt(document.getElementById('global-time')?.value) || 20;
+  timeLeft = maxTime;
+
+  document.getElementById('h-q-num').textContent = `Q ${currentQ+1} / ${deck.length}`;
+  document.getElementById('h-q-text').textContent = q.text;
+  document.getElementById('h-ans-count').textContent = '0 answered';
+  document.getElementById('h-pause-btn').textContent = '⏸ Pause';
+  const imgEl = document.getElementById('h-q-img');
+  if (q.img) { imgEl.src=q.img; imgEl.style.display='block'; } else imgEl.style.display='none';
+
+  document.getElementById('solo-powerups').style.display = gameMode === 'solo' ? 'flex' : 'none';
+  renderTeamStrip();
+
+  const optBox = document.getElementById('h-options'), srBox = document.getElementById('h-short-results'), scBox = document.getElementById('h-scramble-area');
+  scBox.style.display = 'none'; srBox.style.display = 'none'; optBox.innerHTML = '';
+
+  const pq = publicQ(q);
+  if (q.type === 'scramble') {
+    scBox.style.display = 'block';
+    document.getElementById('h-scramble-tiles').innerHTML = pq.scrambled.split('').map(ch=>`<span class="scramble-tile">${ch}</span>`).join('');
+    document.getElementById('h-solo-scramble-in').style.display = (gameMode!=='live') ? 'block' : 'none';
+    document.getElementById('h-scramble-input').value = '';
+  } else if (q.type === 'short') {
+    srBox.style.display = 'block'; srBox.innerHTML = '<p style="color:var(--muted);">Waiting for short responses...</p>';
+  } else {
+    optBox.innerHTML = q.options.map((o,i)=>`<button class="opt-btn opt-${i}" id="h-opt-${i}" onclick="onScreenAnswer(${i})"><span>${['▲','◆','●','■'][i]}</span><span class="opt-text">${o}</span><div class="bar-fill" id="h-bar-${i}" style="width:0%"></div></button>`).join('');
+  }
+  showScreen('host-game'); renderLeaderboard(); updateTimerUI();
+  if (gameMode === 'live') {
+    broadcast({ type:'question', q: pq });
+    Object.values(players).filter(p=>p.id.startsWith('bot-')).forEach(b=>{
+      setTimeout(()=>{ if(phase==='question' && q.type!=='short') recordAnswer(b.id, Math.floor(Math.random()*(q.options.length||2)), false, false); }, 1400 + Math.random()*3200);
+    });
+  }
+  startBGM(128);
+  qTimer = setInterval(() => {
+    if (paused) return;
+    timeLeft--; updateTimerUI();
+    if (timeLeft === 5) startBGM(148);
+    if (timeLeft <= 5 && timeLeft > 0) sfx.tick();
+    if (timeLeft <= 0) revealLearningTime();
+  }, 1000);
+}
+
+function updateTimerUI() {
+  const el = document.getElementById('h-timer'); el.textContent = timeLeft;
+  el.classList.toggle('urgent', timeLeft <= 5);
+  document.getElementById('h-timer-bar').style.width = Math.max(0, (timeLeft / maxTime) * 100) + '%';
+}
+function useFreezeTime() { timeLeft += 5; maxTime = Math.max(maxTime, timeLeft); updateTimerUI(); sfx.freeze(); }
+function togglePause() { paused = !paused; document.getElementById('h-pause-btn').textContent = paused ? '▶ Resume' : '⏸ Pause'; }
+function activateSoloDouble() { soloDoubleArmed = true; flashLightning(); }
+function activateSoloShield() { soloShieldArmed = true; sfx.freeze(); }
+
+function onScreenAnswer(val) {
+  if (phase !== 'question') return;
+  if (gameMode === 'solo') { recordAnswer('solo', val, soloDoubleArmed, soloShieldArmed); soloDoubleArmed=false; soloShieldArmed=false; revealLearningTime(); }
+  else if (gameMode === 'team') { const t = teamList[teamTurnIdx]; recordAnswer(t.id, val, false, false); renderTeamStrip(); revealLearningTime(); }
+}
+function submitOnScreenScramble() { onScreenAnswer(document.getElementById('h-scramble-input').value.trim()); }
+
+function recordAnswer(id, val, doublePts, shield) {
+  if (answersThisQ[id] !== undefined || !players[id]) return;
+  const q = deck[currentQ], p = players[id]; answersThisQ[id] = val;
+  let isCorrect = false;
+  if (q.type === 'short' || q.type === 'scramble') isCorrect = !q.answer || String(val).trim().toLowerCase() === String(q.answer).trim().toLowerCase();
+  else isCorrect = parseInt(val) === parseInt(q.answer);
+
+  if (isCorrect) {
+    p.correct++; p.streak++;
+    // Balanced speed bonus: first 4 seconds still grant full flat base score
+    const speedBonus = Math.round(Math.min(timeLeft, maxTime - 2) * 15);
+    const pts = (1000 + Math.max(0, speedBonus) + (p.streak>=3?200:0)) * (doublePts ? 2 : 1);
+    p.score += pts;
+    if (doublePts) flashLightning(); else sfx.correct(p.streak);
+  } else {
+    p.wrong++;
+    if (!shield) p.streak = 0;
+    sfx.wrong();
+  }
+  document.getElementById('h-ans-count').textContent = Object.keys(answersThisQ).length + ' answered';
+  if (hostConns[id]) hostConns[id].send({ type:'result', correct:isCorrect, streak:p.streak, score:p.score });
+  renderLeaderboard();
+  if (q.type === 'short') {
+    document.getElementById('h-short-results').innerHTML = Object.values(answersThisQ).map(v=>`<span class="player-chip short-chip">${v}</span>`).join('');
+  }
+}
+
+function revealLearningTime() {
+  clearInterval(qTimer); phase = 'reveal';
+  const q = deck[currentQ], vals = Object.values(answersThisQ), total = vals.length || 1;
+  if (q.type === 'mc' || q.type === 'tf') {
+    q.options.forEach((_,i)=>{
+      const el = document.getElementById('h-opt-'+i), bar = document.getElementById('h-bar-'+i);
+      const count = vals.filter(v=>parseInt(v)===i).length;
+      if (bar) bar.style.width = Math.round((count/total)*100) + '%';
+      if (el) el.classList.add(i===parseInt(q.answer) ? 'correct' : 'dimmed');
+    });
+  } else if (q.type === 'scramble') {
+    document.getElementById('h-scramble-tiles').innerHTML = String(q.answer).split('').map(ch=>`<span class="scramble-tile" style="background:var(--emerald);color:#052e16;">${ch}</span>`).join('');
+  }
+  burstConfetti(55); broadcast({ type:'reveal' });
+}
+
+function renderLeaderboard() {
+  const sorted = Object.values(players).sort((a,b)=>b.score-a.score).slice(0,6);
+  document.getElementById('h-leaderboard').innerHTML = sorted.map((p,i)=>`<div class="player-chip"><b style="color:var(--gold)">#${i+1}</b> ${p.name} <span style="color:var(--cyan)">${p.score}</span></div>`).join('');
+}
+
+function endGame() {
+  clearInterval(qTimer); phase = 'ended'; stopBGM(); sfx.win(); burstConfetti(160);
+  const sorted = Object.values(players).sort((a,b)=>b.score-a.score);
+  localStorage.setItem('boltquiz_last_results', JSON.stringify(sorted));
+  renderResults(sorted);
+  showScreen('results'); broadcast({ type:'ended' });
+}
+function showLastResults() {
+  const saved = JSON.parse(localStorage.getItem('boltquiz_last_results') || '[]');
+  if (!saved.length) return alert('No saved scores yet!');
+  renderResults(saved); showScreen('results');
+}
+function renderResults(sorted) {
+  const top3 = [sorted[1], sorted[0], sorted[2]].filter(Boolean);
+  document.getElementById('podium').innerHTML = top3.map(p=>{
+    const rank = sorted.indexOf(p)+1;
+    return `<div class="podium-slot podium-${rank}"><div style="font-size:1.35rem;font-weight:900;">#${rank}</div><div style="width:48px;height:48px;margin:6px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;">${p.name}</div><div style="color:var(--gold);font-weight:900;">${p.score} pts</div></div>`;
+  }).join('');
+  document.getElementById('results-tbody').innerHTML = sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.seat}</td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');
+}
+function exportResultsCSV() {
+  const saved = JSON.parse(localStorage.getItem('boltquiz_last_results') || '[]');
+  const rows = [['Rank','Seat','English Name','Correct','Wrong','Total Score'], ...saved.map((p,i)=>[i+1,p.seat,p.name,p.correct,p.wrong,p.score])];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'})); a.download='boltquiz-scores.csv'; a.click();
+}
+
+// === 7. STUDENT CONTROLLER ===
+document.getElementById('avatar-picker').innerHTML = AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.68rem;font-weight:800;">${a.name}</div></div>`).join('');
+function selectAvatar(i, el) { myAvatar=i; document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected')); el.classList.add('selected'); }
+function joinAsStudent() {
+  initAudio();
+  const code = document.getElementById('s-code').value.trim().toUpperCase();
+  const seat = document.getElementById('s-seat').value.trim() || '-';
+  const name = document.getElementById('s-name').value.trim() || 'Player';
+  if (!code) return document.getElementById('s-join-msg').textContent = 'Enter the 4-letter Room Code!';
+  localStorage.setItem('boltquiz_student', JSON.stringify({ code, seat, name, avatar:myAvatar }));
+  document.getElementById('s-join-msg').textContent = 'Connecting...';
+  const sp = new Peer();
+  sp.on('open', () => {
+    studentConn = sp.connect('BOLTQUIZ-' + code);
+    studentConn.on('open', () => {
+      studentConn.send({ type:'join', seat, name, avatar:myAvatar });
+      document.getElementById('s-profile').textContent = `#${seat} ${name}`;
+      showScreen('student-play');
+    });
+    studentConn.on('data', handleStudentData);
+  });
+}
+function handleStudentData(msg) {
+  if (msg.type === 'joined') {
+    document.getElementById('s-score-badge').textContent = (msg.score||0) + ' pts';
+  } else if (msg.type === 'question') {
+    myDoubleArmed=false; myShieldArmed=false; document.getElementById('s-feedback').textContent='';
+    document.getElementById('s-prompt').textContent = msg.q.text;
+    document.getElementById('s-double-btn').style.display = myPowerDouble ? 'inline-block' : 'none';
+    document.getElementById('s-shield-btn').style.display = myPowerShield ? 'inline-block' : 'none';
+    const sc = document.getElementById('s-scramble-tiles'), box = document.getElementById('s-controls');
+    sc.innerHTML = '';
+    if (msg.q.type === 'scramble') {
+      sc.innerHTML = msg.q.scrambled.split('').map(ch=>`<span class="scramble-tile">${ch}</span>`).join('');
+      box.innerHTML = `<input id="s-short-in" class="scramble-input" placeholder="Type unscrambled word..."/><button class="btn btn-gold" style="width:100%;" onclick="submitStudentAnswer(document.getElementById('s-short-in').value)">Send Answer</button>`;
+    } else if (msg.q.type === 'short') {
+      box.innerHTML = `<input id="s-short-in" class="qa-font" placeholder="Type your answer..."/><button class="btn btn-gold" style="width:100%;" onclick="submitStudentAnswer(document.getElementById('s-short-in').value)">Send Answer</button>`;
+    } else {
+      box.innerHTML = `<div class="options-grid">${msg.q.options.map((o,i)=>`<button class="opt-btn opt-${i}" onclick="submitStudentAnswer(${i})"><span>${['▲','◆','●','■'][i]}</span><span class="opt-text">${o}</span></button>`).join('')}</div>`;
+    }
+  } else if (msg.type === 'result') {
+    document.getElementById('s-score-badge').textContent = msg.score + ' pts';
+    if (msg.correct) { sfx.correct(msg.streak); document.getElementById('s-feedback').textContent = `✅ Correct! Streak: ${msg.streak}`; if (msg.streak>=2) myPowerShield=true; if (msg.streak>=3) myPowerDouble=true; }
+    else { sfx.wrong(); document.getElementById('s-feedback').textContent = '❌ Good try! Ready for next one!'; }
+  } else if (msg.type === 'reveal') {
+    document.getElementById('s-controls').innerHTML = ''; document.getElementById('s-scramble-tiles').innerHTML = '';
+    document.getElementById('s-prompt').textContent = 'Look at the Smartboard for Learning Time! 💡';
+  } else if (msg.type === 'ended') {
+    document.getElementById('s-controls').innerHTML = ''; document.getElementById('s-prompt').textContent = '🏆 Game Over! Check the Smartboard!';
+  }
+}
+function activateStudentDouble() { myDoubleArmed=true; myPowerDouble=false; flashLightning(); document.getElementById('s-double-btn').style.display='none'; }
+function activateStudentShield() { myShieldArmed=true; myPowerShield=false; sfx.freeze(); document.getElementById('s-shield-btn').style.display='none'; }
+function submitStudentAnswer(val) {
+  if (!studentConn) return;
+  studentConn.send({ type:'answer', value:val, doublePts:myDoubleArmed, shield:myShieldArmed });
+  document.getElementById('s-controls').innerHTML = '<p style="color:var(--cyan);font-weight:900;">Answer locked in! ⏳</p>';
+}
+
+// === 8. TEACHER REMOTE ===
+function connectRemote() {
+  const code = document.getElementById('r-code').value.trim().toUpperCase();
+  if (!code) return;
+  document.getElementById('r-status').textContent = 'Connecting...';
+  const rp = new Peer();
+  rp.on('open', () => {
+    remoteConn = rp.connect('BOLTQUIZ-' + code);
+    remoteConn.on('open', () => { document.getElementById('r-status').textContent = 'Connected to ' + code; document.getElementById('r-pad').style.display='flex'; });
+  });
+}
+function sendRemote(cmd) { if (remoteConn) remoteConn.send({ type:'remote-cmd', cmd }); }
+
+// Auto-route from QR scan URL params
+const params = new URLSearchParams(location.search);
+if (params.get('join')) { document.getElementById('s-code').value = params.get('join').toUpperCase(); showScreen('student-join'); }
+if (params.get('remote')) { document.getElementById('r-code').value = params.get('remote').toUpperCase(); showScreen('remote-join'); }
+</script>
+</body>
+</html>
