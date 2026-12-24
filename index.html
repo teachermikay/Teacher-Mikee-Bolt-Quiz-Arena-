@@ -1,445 +1,1000 @@
-:root {
-  --bg-deep: #070b1e;
-  --card-bg: rgba(13, 21, 52, 0.86);
-  --card-border: rgba(0, 229, 255, 0.28);
-  --cyan: #00e5ff;
-  --gold: #ffc400;
-  --coral: #ff4757;
-  --emerald: #2ed573;
-  --violet: #a55eea;
-  --text: #f8fafc;
-  --muted: #94a3b8;
-  --opt0: #e53935;
-  --opt1: #1e88e5;
-  --opt2: #f9a825;
-  --opt3: #43a047;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>BoltQuiz Arena — Created by Teacher Mikee</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body class="home-mode">
+<div class="arena-bg"></div>
+<div class="sparks" id="sparks-layer"></div>
+<svg class="bolt-side bolt-left" viewBox="0 0 100 600" fill="none">
+  <polyline points="50,0 22,130 58,150 18,300 54,320 12,470 48,490 25,600" stroke="#ffd166" stroke-width="4" stroke-linejoin="round"/>
+  <polyline points="50,0 22,130 58,150 18,300 54,320 12,470 48,490 25,600" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
+<svg class="bolt-side bolt-right" viewBox="0 0 100 600" fill="none">
+  <polyline points="50,0 78,120 42,145 82,290 46,315 88,465 52,485 75,600" stroke="#00e5ff" stroke-width="4" stroke-linejoin="round"/>
+  <polyline points="50,0 78,120 42,145 82,290 46,315 88,465 52,485 75,600" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
+<canvas id="fx-canvas"></canvas>
+<div id="lightning-flash"></div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand" onclick="goHome()">
+      <svg width="36" height="36" viewBox="0 0 64 64" fill="none">
+        <defs><linearGradient id="crestG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffe066"/><stop offset="100%" stop-color="#ff6d00"/></linearGradient></defs>
+        <rect width="64" height="64" rx="16" fill="#0f173f" stroke="#00e5ff" stroke-width="3.5"/>
+        <path d="M36 9L15 36h14l-3 19 23-28H35l1-18z" fill="url(#crestG)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div class="brand-title">BOLTQUIZ ARENA</div>
+        <div class="brand-sub">Created by Teacher Mikee</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost btn-sm teacher-only fx-toggle-btn" onclick="toggleLowFX()">FX: HIGH</button>
+      <button class="btn btn-ghost btn-sm teacher-only bgm-toggle-btn" onclick="toggleBGM()">BGM: ON</button>
+      <button class="btn btn-ghost btn-sm sfx-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
+      <button class="btn btn-gold btn-sm teacher-only" onclick="showScreen('builder')">My Quiz</button>
+      <button class="btn btn-ghost btn-sm teacher-only" onclick="showLastResults()">Scores</button>
+      <button class="btn btn-ghost btn-sm" onclick="toggleFullscreen()">Full</button>
+    </div>
+  </header>
+
+  <main class="screens-wrap">
+    <!-- HOME -->
+    <section id="screen-home" class="screen active">
+      <div class="hero">
+        <div class="hero-logo-stage">
+          <div class="hero-aura"></div>
+          <svg class="crest-ring" viewBox="0 0 180 180" fill="none">
+            <circle cx="90" cy="90" r="82" stroke="url(#ringGrad)" stroke-width="3.5" stroke-dasharray="22 14" stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffc400"/>
+                <stop offset="50%" stop-color="#00e5ff"/>
+                <stop offset="100%" stop-color="#ff4757"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <svg class="hero-crest" viewBox="0 0 160 160" fill="none">
+            <defs>
+              <linearGradient id="hBevel" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fff9c4"/>
+                <stop offset="45%" stop-color="#ffc400"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+              <linearGradient id="hFire" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffe066"/>
+                <stop offset="45%" stop-color="#ff7b00"/>
+                <stop offset="100%" stop-color="#991b1b"/>
+              </linearGradient>
+              <linearGradient id="hIce" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#e0f7fa"/>
+                <stop offset="45%" stop-color="#00e5ff"/>
+                <stop offset="100%" stop-color="#073985"/>
+              </linearGradient>
+              <linearGradient id="boltCore" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="60%" stop-color="#fff3b0"/>
+                <stop offset="100%" stop-color="#ffb703"/>
+              </linearGradient>
+            </defs>
+            <path d="M80 14 L108 38 L142 24 L130 78 L80 148 L30 78 L18 24 L52 38 Z" fill="#090c20" opacity="0.72" transform="translate(0,5)"/>
+            <path d="M80 10 L108 34 L142 20 L130 74 L80 144 L30 74 L18 20 L52 34 Z" fill="#131c4a" stroke="url(#hBevel)" stroke-width="6.5" stroke-linejoin="round"/>
+            <path d="M80 19 L80 135 L36 74 L26 29 L55 41 Z" fill="url(#hFire)"/>
+            <path d="M80 19 L80 135 L124 74 L134 29 L105 41 Z" fill="url(#hIce)"/>
+            <path d="M80 19 L55 41 L26 29 L33 64 Q80 48 127 64 L134 29 L105 41 Z" fill="rgba(255,255,255,0.28)"/>
+            <path d="M80 23 L103 43 L129 33 L119 72 L80 128 L41 72 L31 33 L57 43 Z" stroke="rgba(255,255,255,0.45)" stroke-width="2" fill="none"/>
+            <path class="crest-bolt-core" d="M86 30 L52 84 H77 L68 124 L108 66 H82 Z" fill="url(#boltCore)" stroke="#2b1400" stroke-width="3.5" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <div class="title-forged">BOLTQUIZ <span class="title-blue">ARENA</span></div>
+        <p class="tagline">Think Fast. Strike First. Claim the Crown!</p>
+
+        <div class="mode-pills">
+          <div class="mode-card mode-solo" onclick="openSettings('solo')">
+            <svg class="mode-ico" viewBox="0 0 64 64" fill="none"><path d="M32 6L52 14v18c0 14-9 22-20 26C21 54 12 46 12 32V14l20-8z" fill="#ffe066" stroke="#fff" stroke-width="3"/><path d="M32 14v36" stroke="#b91c1c" stroke-width="4"/></svg>
+            <div><h3>Solo Strike</h3><p>1 Player • Practice & Power-Ups</p></div>
+          </div>
+          <div class="mode-card mode-team" onclick="openSettings('team')">
+            <svg class="mode-ico" viewBox="0 0 64 64" fill="none"><path d="M16 48L48 16M16 16l32 32" stroke="#ffe066" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="32" r="8" fill="#fff"/></svg>
+            <div><h3>Team Battle</h3><p>On-Screen • 2 to 4 Teams</p></div>
+          </div>
+          <div class="mode-card mode-live" onclick="openSettings('live')">
+            <svg class="mode-ico" viewBox="0 0 64 64" fill="none"><rect x="14" y="10" width="36" height="44" rx="6" fill="#0f172a" stroke="#fff" stroke-width="3"/><path d="M26 24h12v12H26z" fill="#00e5ff"/></svg>
+            <div><h3>Live Class Arena</h3><p>QR Code • Wait or Independent</p></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+          <button class="btn btn-sm" onclick="showScreen('student-join')">Join with Code</button>
+          <button class="btn btn-violet btn-sm" onclick="showScreen('remote-join')">Teacher Remote</button>
+          <button class="btn btn-emerald btn-sm" onclick="showScreen('builder')">Import Word / PPT / PDF / Excel</button>
+        </div>
+
+        <!-- RELOCATED HEADER UTILITY DOCK -->
+        <div class="home-util-dock">
+          <button class="btn btn-ghost btn-sm fx-toggle-btn" onclick="toggleLowFX()">FX: HIGH</button>
+          <button class="btn btn-ghost btn-sm bgm-toggle-btn" onclick="toggleBGM()">BGM: ON</button>
+          <button class="btn btn-ghost btn-sm sfx-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
+          <button class="btn btn-gold btn-sm" onclick="showScreen('builder')">My Quiz</button>
+          <button class="btn btn-ghost btn-sm" onclick="showLastResults()">Scores</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleFullscreen()">Full</button>
+        </div>
+
+        <div class="credit-pill">Created by Teacher Mikee • Zero Accounts • Elementary Safe</div>
+      </div>
+    </section>
+
+    <!-- QUIZ BUILDER -->
+    <section id="screen-builder" class="screen">
+      <div class="card" style="height:100%;display:flex;flex-direction:column;gap:10px;">
+        <div class="q-header">
+          <h2>Quiz Builder & Smart Import</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-emerald" onclick="exportQuizJSON()">Export JSON</button>
+            <label class="btn btn-sm btn-gold" style="margin:0;">Import DOCX/PPTX/PDF/XLSX/CSV<input type="file" accept=".json,.csv,.xlsx,.xls,.docx,.pptx,.pdf" style="display:none;" onchange="importAnyQuizFile(event)" /></label>
+            <button class="btn btn-sm btn-ghost" onclick="goHome()">Back</button>
+          </div>
+        </div>
+        <p style="color:var(--muted);font-size:0.86rem;" id="import-status">Reads files locally in your browser. Press <b>Ctrl+V</b> to paste images!</p>
+        <div class="builder-grid">
+          <div class="builder-col">
+            <label>Question Type</label>
+            <select id="b-type" onchange="toggleBuilderFields()">
+              <option value="mc">Multiple Choice (4 Options)</option>
+              <option value="tf">True / False</option>
+              <option value="scramble">Unjumble / Word Scramble</option>
+              <option value="short">Short Answer / Class Poll</option>
+            </select>
+            <label>Question Prompt</label>
+            <textarea id="b-text" rows="2" class="qa-font" placeholder="Enter question..."></textarea>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div><label>Time (sec)</label><input id="b-time" type="number" min="5" max="120" value="20" /></div>
+              <div><label>Image (Upload/Ctrl+V)</label><input type="file" accept="image/*" onchange="handleBuilderImage(event)" /></div>
+            </div>
+            <img id="b-img-preview" class="q-img" style="display:none;max-height:90px;" />
+            <div id="b-mc-fields">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <input id="b-o0" class="qa-font" placeholder="Option A" />
+                <input id="b-o1" class="qa-font" placeholder="Option B" />
+                <input id="b-o2" class="qa-font" placeholder="Option C" />
+                <input id="b-o3" class="qa-font" placeholder="Option D" />
+              </div>
+              <label>Correct Option</label>
+              <select id="b-ans"><option value="0">Option A</option><option value="1">Option B</option><option value="2">Option C</option><option value="3">Option D</option></select>
+            </div>
+            <div id="b-tf-fields" style="display:none;"><label>Correct</label><select id="b-tf-ans"><option value="0">True</option><option value="1">False</option></select></div>
+            <div id="b-scramble-fields" style="display:none;"><label>Target Word</label><input id="b-scramble-ans" class="qa-font" placeholder="e.g., lightning" /></div>
+            <div id="b-short-fields" style="display:none;"><label>Expected Answer (blank = poll)</label><input id="b-short-ans" class="qa-font" placeholder="e.g., apple" /></div>
+            <button class="btn btn-gold btn-sm" style="width:100%;" onclick="addQuestion()">+ Add Question</button>
+          </div>
+          <div class="builder-col">
+            <div class="q-header" style="margin-bottom:8px;"><h3>Deck (<span id="deck-count">0</span>)</h3><button class="btn btn-sm btn-coral" onclick="resetDefaultDeck()">Reset</button></div>
+            <div id="deck-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE LOBBY -->
+    <section id="screen-host-lobby" class="screen">
+      <div class="lobby-split">
+        <div class="card lobby-qr-pane">
+          <div style="font-size:1rem;font-weight:900;color:var(--cyan);">SCAN TO JOIN</div>
+          <div class="qr-large" id="qr-student"></div>
+          <div class="room-code-box" id="room-code">----</div>
+          <p style="font-size:0.9rem;color:var(--muted);" id="host-status"><span class="status-dot"></span>Starting room...</p>
+        </div>
+        <div class="card lobby-players-pane">
+          <div class="q-header">
+            <h2>Joined Heroes (<span id="joined-count">0</span>)</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-violet btn-sm" onclick="openRemoteModal()">Teacher Remote</button>
+              <button class="btn btn-ghost btn-sm" onclick="addDemoBot()">+ Demo Bot</button>
+              <button class="btn btn-gold btn-sm" onclick="startLiveQuiz()">Start Game</button>
+            </div>
+          </div>
+          <div class="player-grid" id="joined-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY -->
+    <section id="screen-host-game" class="screen">
+      <div class="game-layout">
+        <div class="card game-stage" id="host-stage-card">
+          <div class="team-strip" id="team-strip" style="display:none;"></div>
+          <div class="q-header">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="badge" id="h-mode-badge">LIVE</span>
+              <span class="badge" id="h-q-num">Q 1/1</span>
+            </div>
+            <div class="timer-wrap">
+              <div class="ring-wrap" id="h-ring-wrap">
+                <svg viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="3.5"/>
+                  <circle id="h-ring-arc" cx="18" cy="18" r="15" fill="none" stroke="#00e5ff" stroke-width="3.5" stroke-dasharray="94.2" stroke-dashoffset="94.2"/>
+                </svg>
+                <div class="ring-text" id="h-ring-text">0/0</div>
+              </div>
+              <div class="timer-pill" id="h-timer">20</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="useFreezeTime()" id="h-freeze-btn">+5s</button>
+              <button class="btn btn-sm btn-ghost" id="h-pause-btn" onclick="togglePause()">Pause</button>
+              <button class="btn btn-sm btn-violet" id="h-learn-btn" onclick="revealLearningTime()">Learn</button>
+              <button class="btn btn-sm btn-ghost" onclick="pickRandomStudent()">Pick</button>
+              <button class="btn btn-sm btn-gold" id="h-next-btn" onclick="nextQuestion()">Next</button>
+              <button class="btn btn-sm btn-coral" onclick="endGame()">End</button>
+            </div>
+          </div>
+          <div class="timer-track"><div class="timer-fill" id="h-timer-bar"></div></div>
+
+          <div class="powerup-bar" id="solo-powerups" style="display:none;">
+            <button class="btn btn-gold btn-sm" onclick="activateSoloDouble()">2x Lightning Strike</button>
+            <button class="btn btn-emerald btn-sm" onclick="activateSoloShield()">Streak Shield</button>
+          </div>
+
+          <div class="q-body">
+            <div class="q-prompt-row">
+              <div class="q-text" id="h-q-text"></div>
+              <button class="btn btn-sm btn-ghost" id="h-read-btn" onclick="speakQuestion()">Read</button>
+            </div>
+            <img id="h-q-img" class="q-img" style="display:none;" />
+            <div id="h-scramble-area" style="display:none;text-align:center;">
+              <div class="scramble-slots" id="h-scramble-slots"></div>
+              <div class="scramble-tiles" id="h-scramble-tiles"></div>
+              <div id="h-solo-scramble-in" style="display:none;gap:10px;justify-content:center;margin-top:8px;">
+                <button class="btn btn-ghost btn-sm" onclick="clearHostScramble()">Clear</button>
+                <button class="btn btn-gold btn-sm" onclick="submitHostScramble()">Submit Word</button>
+              </div>
+            </div>
+            <div class="options-grid" id="h-options"></div>
+            <div id="h-short-results" style="display:none;text-align:center;"></div>
+            <div id="h-retry-msg" style="text-align:center;color:var(--gold);font-weight:900;font-size:1.1rem;min-height:24px;"></div>
+          </div>
+        </div>
+
+        <aside class="card lb-sidebar">
+          <h3>Live Rankings</h3>
+          <div class="lb-bars" id="h-leaderboard"></div>
+          <div class="rejoin-mini-card" id="rejoin-mini-card" style="display:none;" onclick="openRejoinModal()">
+            <div class="qr-mini" id="qr-rejoin-mini"></div>
+            <div class="rejoin-mini-meta">
+              <span>REJOIN QR</span>
+              <strong id="rejoin-code-mini">----</strong>
+              <small>Tap to enlarge</small>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- FINAL RESULTS (TEACHER / SMARTBOARD) -->
+    <section id="screen-results" class="screen">
+      <div class="card results-layout">
+        <div class="title-forged" style="font-size:clamp(2rem,4.6vh,3.4rem);">ARENA CHAMPIONS</div>
+        <div class="podium" id="podium"></div>
+        <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-emerald btn-sm" onclick="exportResultsCSV()">Export CSV (Excel)</button>
+          <button class="btn btn-violet btn-sm" id="replay-missed-btn" onclick="replayMissed()">Replay Missed Only</button>
+          <button class="btn btn-gold btn-sm" onclick="goHome()">Back to Hub</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Rank</th><th>Hero</th><th>Player</th><th>Correct</th><th>Wrong</th><th>Total</th></tr></thead>
+            <tbody id="results-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- STUDENT JOIN -->
+    <section id="screen-student-join" class="screen">
+      <div class="card" style="max-width:480px;margin:auto;width:100%;">
+        <h2 style="margin-bottom:10px;">Join BoltQuiz Arena</h2>
+        <label>Room Code</label>
+        <input id="s-code" maxlength="6" placeholder="e.g., BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
+        <label>Your Name (or Seat # + Name)</label>
+        <input id="s-name" placeholder="e.g., 12 Mia" />
+        <label>Choose Your Hero</label>
+        <div class="avatar-grid" id="avatar-picker"></div>
+        <button class="btn btn-gold" style="width:100%;" onclick="joinAsStudent()">Enter Arena</button>
+        <p id="s-join-msg" style="color:var(--gold);margin-top:8px;text-align:center;font-weight:800;"></p>
+      </div>
+    </section>
+
+    <!-- STUDENT PLAY -->
+    <section id="screen-student-play" class="screen">
+      <div class="card" id="student-card" style="max-width:560px;margin:auto;width:100%;text-align:center;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div id="s-profile" style="font-weight:900;display:flex;align-items:center;gap:8px;"></div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="badge" id="s-loop-badge" style="display:none;background:rgba(0,229,255,0.2);border-color:var(--cyan);color:var(--cyan);">Loop 1</span>
+            <div class="badge" id="s-score-badge">0 pts</div>
+          </div>
+        </div>
+        <div class="powerup-bar">
+          <button class="btn btn-gold btn-sm" id="s-double-btn" style="display:none;" onclick="activateStudentDouble()">2x Strike</button>
+          <button class="btn btn-emerald btn-sm" id="s-shield-btn" style="display:none;" onclick="activateStudentShield()">Shield</button>
+        </div>
+        <h2 id="s-prompt" class="qa-font" style="font-size:clamp(1.2rem,3vh,1.7rem);">Waiting for teacher...</h2>
+        <div id="s-scramble-slots" class="scramble-slots" style="display:none;"></div>
+        <div id="s-scramble-tiles" class="scramble-tiles" style="display:none;"></div>
+        <div id="s-controls"></div>
+        <p id="s-feedback" style="font-weight:900;font-size:1.15rem;min-height:26px;"></p>
+      </div>
+    </section>
+
+    <!-- TEACHER REMOTE -->
+    <section id="screen-remote-join" class="screen">
+      <div class="card" style="max-width:420px;margin:auto;width:100%;text-align:center;">
+        <h2 style="margin-bottom:8px;">Teacher Remote</h2>
+        <label>Room Code</label>
+        <input id="r-code" maxlength="6" placeholder="BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
+        <button class="btn btn-violet" style="width:100%;" onclick="connectRemote()">Connect Remote</button>
+        <p id="r-status" style="margin-top:8px;color:var(--muted);"></p>
+        <div id="r-pad" style="display:none;margin-top:12px;flex-direction:column;gap:8px;">
+          <button class="btn btn-gold" onclick="sendRemote('start')">Start Game</button>
+          <button class="btn" onclick="sendRemote('freeze')">+5s Freeze</button>
+          <button class="btn btn-ghost" onclick="sendRemote('pause')">Pause / Resume</button>
+          <button class="btn btn-violet" onclick="sendRemote('reveal')">Learning Time</button>
+          <button class="btn btn-emerald" onclick="sendRemote('next')">Next Question</button>
+          <button class="btn btn-coral" onclick="sendRemote('end')">End Game</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer teacher-only">BoltQuiz Arena • Created by Teacher Mikee • Shortcuts: Space Pause | L Learn | Right Next | M Mute</footer>
+</div>
+
+<!-- UPGRADED GAME SETTINGS MODAL -->
+<div class="modal-backdrop" id="modal-settings">
+  <div class="card modal-box">
+    <div class="settings-hero-badge" id="set-badge">ARENA CONFIG</div>
+    <h2 id="set-title" style="margin-bottom:12px;font-size:1.6rem;">Game Settings</h2>
+
+    <div id="set-pacing-wrap" style="display:none;">
+      <label>Classroom Pacing Mode</label>
+      <div class="pacing-grid">
+        <button class="preset-pill active" id="pace-wait-btn" onclick="pickPacingMode('wait')">Wait for Me<br><small style="font-weight:600;opacity:0.85;">Teacher clicks Next</small></button>
+        <button class="preset-pill" id="pace-ind-btn" onclick="pickPacingMode('independent')">Independent Gaming<br><small style="font-weight:600;opacity:0.85;">Self-paced sprint</small></button>
+      </div>
+    </div>
+
+    <label id="set-time-label">Seconds per Question</label>
+    <div class="preset-grid" id="time-presets"></div>
+
+    <div id="set-team-wrap" style="display:none;">
+      <label>Number of Teams</label>
+      <div class="team-pick-grid" id="team-presets">
+        <button class="preset-pill active" onclick="pickTeamPreset(2,this)">2 Teams</button>
+        <button class="preset-pill" onclick="pickTeamPreset(3,this)">3 Teams</button>
+        <button class="preset-pill" onclick="pickTeamPreset(4,this)">4 Teams</button>
+      </div>
+    </div>
+    <div class="toggle-row"><span>Enable Power-Ups (2x, Shield, +5s)</span><label class="switch"><input type="checkbox" id="set-powerups" checked><span class="slider"></span></label></div>
+    <div class="toggle-row"><span>Second Chance (1 Extra Try)</span><label class="switch"><input type="checkbox" id="set-retry" checked><span class="slider"></span></label></div>
+    <div class="toggle-row" id="set-autoreveal-row"><span>Auto Learning Time when all answer</span><label class="switch"><input type="checkbox" id="set-autoreveal" checked><span class="slider"></span></label></div>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="btn btn-ghost" style="flex:1;" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-gold" style="flex:1;" onclick="launchSelectedMode()">Launch Arena!</button>
+    </div>
+  </div>
+</div>
+
+<!-- REJOIN QR ENLARGE MODAL -->
+<div class="modal-backdrop" id="modal-rejoin">
+  <div class="card modal-box">
+    <h2 style="margin-bottom:6px;color:var(--cyan);">Scan to Rejoin Match</h2>
+    <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px;">Disconnected? Scan this QR code to jump right back in with your score!</p>
+    <div class="qr-large" id="qr-rejoin-modal" style="display:inline-flex;margin:0 auto 10px;"></div>
+    <div class="room-code-box" id="modal-rejoin-code" style="display:inline-block;margin-bottom:12px;">----</div><br>
+    <button class="btn btn-coral btn-sm" onclick="closeModals()">Close</button>
+  </div>
+</div>
+
+<!-- REMOTE QR MODAL -->
+<div class="modal-backdrop" id="modal-remote">
+  <div class="card modal-box">
+    <h2 style="margin-bottom:8px;">Teacher Remote QR</h2>
+    <p style="font-size:0.86rem;color:var(--muted);margin-bottom:10px;">Scan with your phone to control Start, Pause, Learn, Next & End.</p>
+    <div class="qr-large" id="qr-remote" style="display:inline-flex;margin:0 auto 10px;"></div>
+    <div style="font-weight:900;color:var(--gold);margin-bottom:10px;" id="modal-remote-code"></div>
+    <button class="btn btn-coral btn-sm" onclick="closeModals()">Close</button>
+  </div>
+</div>
+
+<!-- COLD CALL MODAL -->
+<div class="modal-backdrop" id="modal-pick">
+  <div class="card modal-box">
+    <h2 style="color:var(--gold);margin-bottom:10px;">Random Hero Pick!</h2>
+    <div id="pick-avatar" style="width:96px;height:96px;margin:0 auto 10px;"></div>
+    <div id="pick-name" style="font-size:2rem;font-weight:900;margin-bottom:14px;"></div>
+    <button class="btn btn-gold btn-sm" onclick="closeModals()">Awesome!</button>
+  </div>
+</div>
+
+<script>
+// === EMBERS ===
+(function(){const l=document.getElementById('sparks-layer');for(let i=0;i<24;i++){const s=document.createElement('div');s.className='spark'+(i%2===0?' ice':'');s.style.left=Math.random()*100+'vw';s.style.animationDuration=(5+Math.random()*7)+'s';s.style.animationDelay=(Math.random()*6)+'s';l.appendChild(s);}})();
+
+// === UPGRADED CEL-SHADED HERO AVATARS ===
+const AVATARS = [
+  { name:'VoltBot', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="h1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#0369a1"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/><rect x="14" y="20" width="36" height="28" rx="9" fill="url(#h1)" stroke="#e0f7fa" stroke-width="2"/><rect x="19" y="26" width="26" height="11" rx="5" fill="#082f49"/><circle cx="26" cy="31.5" r="3" fill="#00e5ff"/><circle cx="38" cy="31.5" r="3" fill="#00e5ff"/><path d="M32 10v10" stroke="#ffc400" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="10" r="4" fill="#fff9c4"/></svg>` },
+  { name:'ShibaRex', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde68a"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="#2c1000" stroke="#ffc400" stroke-width="3"/><polygon points="15,28 20,10 30,22" fill="#92400e"/><polygon points="49,28 44,10 34,22" fill="#92400e"/><circle cx="32" cy="36" r="17" fill="url(#h2)" stroke="#fff7ed" stroke-width="1.8"/><ellipse cx="32" cy="42" rx="10" ry="7" fill="#fffbeb"/><circle cx="25" cy="33" r="2.8" fill="#1e293b"/><circle cx="39" cy="33" r="2.8" fill="#1e293b"/><path d="M29 39h6l-3 3z" fill="#1e293b"/></svg>` },
+  { name:'AstroAce', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="h3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="#091534" stroke="#00e5ff" stroke-width="3"/><circle cx="32" cy="33" r="20" fill="url(#h3)" stroke="#fff" stroke-width="2"/><rect x="17" y="23" width="30" height="17" rx="8" fill="#0c4a6e"/><path d="M22 28c4-3 10-3 14 0" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linecap="round"/></svg>` },
+  { name:'Draco', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="h4" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#86efac"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="#052e16" stroke="#4ade80" stroke-width="3"/><path d="M16 14l8 12h16l8-12-3 21c0 10-7 17-13 17s-13-7-13-17z" fill="url(#h4)" stroke="#dcfce7" stroke-width="1.8"/><circle cx="25" cy="34" r="3.4" fill="#ffe066"/><circle cx="39" cy="34" r="3.4" fill="#ffe066"/><path d="M26 42l6-3 6 3" stroke="#fff" stroke-width="2.4" fill="none"/></svg>` },
+  { name:'NovaCat', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="h5" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e9d5ff"/><stop offset="100%" stop-color="#6b21a8"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="#2e1065" stroke="#c084fc" stroke-width="3"/><polygon points="15,30 19,12 30,24" fill="#581c87"/><polygon points="49,30 45,12 34,24" fill="#581c87"/><circle cx="32" cy="36" r="16" fill="url(#h5)" stroke="#f3e8ff" stroke-width="1.8"/><circle cx="26" cy="34" r="3" fill="#fff"/><circle cx="38" cy="34" r="3" fill="#fff"/><polygon points="29,39 35,39 32,43" fill="#ffc400"/></svg>` },
+  { name:'Pyro', svg:`<svg viewBox="0 0 64 64"><defs><linearGradient id="h6" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#991b1b"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="#450a0a" stroke="#fb923c" stroke-width="3"/><path d="M32 9c10 12 18 19 18 30a18 18 0 11-36 0c0-8 6-15 9-20 1 5 4 7 4 7s3-7 5-17z" fill="url(#h6)" stroke="#fff" stroke-width="1.8"/><circle cx="26" cy="37" r="2.8" fill="#fff"/><circle cx="38" cy="37" r="2.8" fill="#fff"/></svg>` },
+  { name:'CyberPanda', svg:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#1e293b" stroke="#94a3b8" stroke-width="3"/><circle cx="19" cy="19" r="7" fill="#0f172a"/><circle cx="45" cy="19" r="7" fill="#0f172a"/><circle cx="32" cy="35" r="18" fill="#fff" stroke="#cbd5e1" stroke-width="1.8"/><ellipse cx="25" cy="34" rx="5" ry="4.5" fill="#0f172a"/><ellipse cx="39" cy="34" rx="5" ry="4.5" fill="#0f172a"/><circle cx="25" cy="33" r="2" fill="#00e5ff"/><circle cx="39" cy="33" r="2" fill="#00e5ff"/><circle cx="32" cy="41" r="2.5" fill="#0f172a"/></svg>` },
+  { name:'StormKing', svg:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#1e1b4b" stroke="#ffc400" stroke-width="3.5"/><path d="M36 11L17 34h12l-2 19 20-25H34l2-17z" fill="#ffe066" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>` }
+];
+
+// === AUDIO ENGINE (SEPARATE BGM & SFX TOGGLES, SYNCED LABELS) ===
+let audioCtx=null, masterComp=null, soundOn=true, bgmOn=true, bgmTimer=null, bgmStep=0, currentBPM=108;
+function initAudio(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();masterComp=audioCtx.createDynamicsCompressor();masterComp.connect(audioCtx.destination);}if(audioCtx.state==='suspended')audioCtx.resume();}
+function playTone(f,d,t='triangle',v=0.14,dl=0){if(!soundOn||!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.setValueAtTime(f,audioCtx.currentTime+dl);g.gain.setValueAtTime(v,audioCtx.currentTime+dl);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dl+d);o.connect(g);g.connect(masterComp);o.start(audioCtx.currentTime+dl);o.stop(audioCtx.currentTime+dl+d);}
+function playKick(v=0.2){if(!soundOn||!bgmOn||!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.setValueAtTime(145,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(42,audioCtx.currentTime+0.13);g.gain.setValueAtTime(v,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.16);o.connect(g);g.connect(masterComp);o.start();o.stop(audioCtx.currentTime+0.17);}
+function playNoise(d=0.05,v=0.06,hp=5500){if(!soundOn||!audioCtx)return;const b=audioCtx.createBuffer(1,audioCtx.sampleRate*d,audioCtx.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;const s=audioCtx.createBufferSource();s.buffer=b;const f=audioCtx.createBiquadFilter();f.type='highpass';f.frequency.value=hp;const g=audioCtx.createGain();g.gain.setValueAtTime(v,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);s.connect(f);f.connect(g);g.connect(masterComp);s.start();}
+const sfx={
+  join:()=>{initAudio();playTone(523,0.1,'triangle',0.15);playTone(784,0.14,'triangle',0.15,0.07);},
+  correct:(st=1)=>{initAudio();const sh=Math.min(st-1,6)*28;playTone(523+sh,0.12,'triangle',0.16);playTone(659+sh,0.12,'triangle',0.16,0.08);playTone(784+sh,0.22,'triangle',0.18,0.16);playTone(1046+sh,0.24,'sine',0.12,0.22);},
+  wrong:()=>{initAudio();playTone(210,0.2,'sawtooth',0.1);playTone(155,0.28,'sawtooth',0.11,0.12);},
+  zap:()=>{initAudio();playNoise(0.18,0.16,1800);playTone(980,0.08,'sawtooth',0.12);playKick(0.28);},
+  freeze:()=>{initAudio();[1046,1318,1567,2093].forEach((f,i)=>playTone(f,0.18,'sine',0.09,i*0.05));},
+  tick:()=>{initAudio();playTone(900,0.04,'square',0.08);},
+  win:()=>{initAudio();playNoise(0.22,0.08,1200);[523,659,784,1046,1318].forEach((f,i)=>playTone(f,0.34,'triangle',0.18,0.2+i*0.1));}
+};
+function startBGM(bpm=108){stopBGM();if(!soundOn||!bgmOn)return;initAudio();currentBPM=bpm;const b=[130.8,130.8,146.8,164.8,174.6,164.8,146.8,196],a=[523,659,784,659,587,698,880,784];bgmTimer=setInterval(()=>{if(!soundOn||!bgmOn||!audioCtx)return;const s=bgmStep%8;if(s%2===0)playKick(0.13);else playNoise(0.04,0.035,6500);playTone(b[s],0.14,'sawtooth',0.04);playTone(a[s],0.1,'triangle',0.032);bgmStep++;},(60/bpm/2)*1000);}
+function stopBGM(){if(bgmTimer)clearInterval(bgmTimer);bgmTimer=null;}
+function toggleAudio(){
+  soundOn=!soundOn;
+  document.querySelectorAll('.sfx-toggle-btn').forEach(b=>b.textContent=soundOn?'Sound: ON':'Sound: OFF');
+  if(soundOn&&bgmOn&&phase!=='reveal'&&phase!=='ended')startBGM(currentBPM);else stopBGM();
+}
+function toggleBGM(){
+  bgmOn=!bgmOn;
+  document.querySelectorAll('.bgm-toggle-btn').forEach(b=>b.textContent=bgmOn?'BGM: ON':'BGM: OFF');
+  if(bgmOn&&soundOn&&phase!=='reveal'&&phase!=='ended')startBGM(currentBPM);else stopBGM();
+}
+function toggleLowFX(){
+  document.body.classList.toggle('low-fx');
+  const txt=document.body.classList.contains('low-fx')?'FX: LOW':'FX: HIGH';
+  document.querySelectorAll('.fx-toggle-btn').forEach(b=>b.textContent=txt);
+}
+function toggleFullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.();}
+
+// === CONFETTI & LIGHTNING ===
+const canvas=document.getElementById('fx-canvas'),ctx=canvas.getContext('2d');let particles=[];
+function resizeCanvas(){canvas.width=innerWidth;canvas.height=innerHeight;}window.addEventListener('resize',resizeCanvas);resizeCanvas();
+function burstConfetti(n=90){const c=['#00e5ff','#ffc400','#ff4757','#2ed573','#a55eea','#fff'];for(let i=0;i<n;i++)particles.push({x:canvas.width/2,y:canvas.height*0.42,vx:(Math.random()-0.5)*17,vy:(Math.random()-0.75)*18,s:Math.random()*8+4,c:c[i%c.length],life:1});}
+function flashLightning(){const el=document.getElementById('lightning-flash');el.classList.add('active');sfx.zap();document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake');setTimeout(()=>el.classList.remove('active'),160);}
+function animateCard(id, cls){const el=document.getElementById(id);if(!el)return;el.classList.remove('shake-it','strike-pop','wrong-flash');void el.offsetWidth;el.classList.add(cls);}
+(function loop(){ctx.clearRect(0,0,canvas.width,canvas.height);particles=particles.filter(p=>p.life>0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.36;p.life-=0.015;ctx.globalAlpha=p.life;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s*0.6);});ctx.globalAlpha=1;requestAnimationFrame(loop);})();
+
+// === STATE ===
+const DEFAULT_DECK = [
+  { type:'mc', text:'Which planet is known as the Red Planet?', options:['Venus','Mars','Jupiter','Mercury'], answer:1, time:20, img:'' },
+  { type:'tf', text:'True or False: Penguins live at the North Pole.', options:['True','False'], answer:1, time:15, img:'' },
+  { type:'scramble', text:'Unscramble the English word for "閃電"!', options:[], answer:'lightning', time:22, img:'' },
+  { type:'mc', text:'What is the English word for "貓頭鷹"?', options:['Eagle','Owl','Duck','Sparrow'], answer:1, time:20, img:'' },
+  { type:'short', text:'Type one English word for your favorite fruit!', options:[], answer:'', time:25, img:'' }
+];
+let deck = JSON.parse(localStorage.getItem('boltquiz_deck')||'null') || JSON.parse(JSON.stringify(DEFAULT_DECK));
+let activeDeck=deck, missedQuestions=[];
+let gameMode='live', pendingMode='live', pacingMode='wait', selectedTime=20, selectedTotalMin=5, selectedTeams=2, powerupsOn=true, retryOn=true, autoRevealOn=true;
+let peer=null, roomCode='', hostConns={}, players={}, currentQ=-1, qTimer=null, timeLeft=20, maxTime=20, paused=false, phase='lobby', answersThisQ={}, triesThisQ={};
+let soloDoubleArmed=false, soloShieldArmed=false, teamTurnIdx=0, teamList=[];
+let studentConn=null, remoteConn=null, myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
+let hostScrambleWord=[], hostScramblePicked=[], studentScrambleWord=[], studentScramblePicked=[];
+let botSprintTimer=null;
+
+function saveDeck(){localStorage.setItem('boltquiz_deck',JSON.stringify(deck));}
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+  document.body.classList.toggle('home-mode', id==='home');
+  document.body.classList.toggle('student-mode', id==='student-join' || id==='student-play');
+  if(id==='builder')renderDeck();
+  if(id==='student-join')prefillSavedStudent();
+}
+function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);stopBGM();phase='lobby';showScreen('home');}
+function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m.classList.remove('open'));}
+
+function formatMMSS(sec){const s=Math.max(0,sec);const m=Math.floor(s/60);const r=s%60;return `${m}:${String(r).padStart(2,'0')}`;}
+function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+// === SETTINGS MODAL ===
+function openSettings(mode){
+  pendingMode=mode;
+  document.getElementById('set-badge').textContent=mode.toUpperCase()+' MODE';
+  document.getElementById('set-title').textContent=mode==='solo'?'Solo Strike Settings':mode==='team'?'Team Battle Settings':'Live Arena Settings';
+  document.getElementById('set-team-wrap').style.display=mode==='team'?'block':'none';
+  document.getElementById('set-pacing-wrap').style.display=mode==='live'?'block':'none';
+  if(mode!=='live') pacingMode='wait';
+  pickPacingMode(pacingMode);
+  document.getElementById('modal-settings').classList.add('open');
+}
+function pickPacingMode(pm){
+  pacingMode=pm;
+  const wb=document.getElementById('pace-wait-btn'), ib=document.getElementById('pace-ind-btn');
+  if(wb&&ib){wb.classList.toggle('active',pm==='wait');ib.classList.toggle('active',pm==='independent');}
+  document.getElementById('set-autoreveal-row').style.display=pm==='wait'?'flex':'none';
+  const lbl=document.getElementById('set-time-label'), grid=document.getElementById('time-presets');
+  if(pm==='independent'){
+    lbl.textContent='Total Match Duration';
+    const opts=[2,3,5,7,10];
+    grid.innerHTML=opts.map(m=>`<button class="preset-pill ${selectedTotalMin===m?'active':''}" onclick="pickTotalMin(${m},this)">${m}m</button>`).join('');
+  }else{
+    lbl.textContent='Seconds per Question';
+    const opts=[10,15,20,30,45];
+    grid.innerHTML=opts.map(s=>`<button class="preset-pill ${selectedTime===s?'active':''}" onclick="pickTimePreset(${s},this)">${s}s</button>`).join('');
+  }
+}
+function pickTimePreset(sec,el){selectedTime=sec;document.querySelectorAll('#time-presets .preset-pill').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function pickTotalMin(min,el){selectedTotalMin=min;document.querySelectorAll('#time-presets .preset-pill').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function pickTeamPreset(n,el){selectedTeams=n;document.querySelectorAll('#team-presets .preset-pill').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function launchSelectedMode(){
+  powerupsOn=document.getElementById('set-powerups').checked;
+  retryOn=document.getElementById('set-retry').checked;
+  autoRevealOn=document.getElementById('set-autoreveal').checked;
+  closeModals(); activeDeck=deck; missedQuestions=[];
+  if(pendingMode==='solo') startSoloMode();
+  else if(pendingMode==='team') startTeamBattle(selectedTeams);
+  else startHostSession();
+}
+function openRemoteModal(){document.getElementById('modal-remote-code').textContent='Room: '+roomCode;document.getElementById('modal-remote').classList.add('open');}
+function openRejoinModal(){document.getElementById('modal-rejoin-code').textContent=roomCode;document.getElementById('modal-rejoin').classList.add('open');}
+
+// === CLICKABLE ALL-LOWERCASE UNJUMBLE ENGINE ===
+function renderScrambleUI(letters, picked, slotsId, tilesId, onPick, onUnpick){
+  document.getElementById(slotsId).innerHTML=picked.map((p,idx)=>`<span class="scramble-slot filled" onclick="${onUnpick}(${idx})">${String(p.ch).toLowerCase()}</span>`).join('') + Array.from({length:Math.max(0,letters.length-picked.length)}).map(()=>`<span class="scramble-slot"></span>`).join('');
+  document.getElementById(tilesId).innerHTML=letters.map((ch,idx)=>{
+    const used=picked.some(p=>p.idx===idx);
+    return `<button class="scramble-tile ${used?'used':''}" onclick="${onPick}(${idx})">${String(ch).toLowerCase()}</button>`;
+  }).join('');
+}
+function hostPickTile(idx){hostScramblePicked.push({idx,ch:hostScrambleWord[idx]});sfx.join();renderScrambleUI(hostScrambleWord,hostScramblePicked,'h-scramble-slots','h-scramble-tiles','hostPickTile','hostUnpickTile');}
+function hostUnpickTile(pos){hostScramblePicked.splice(pos,1);renderScrambleUI(hostScrambleWord,hostScramblePicked,'h-scramble-slots','h-scramble-tiles','hostPickTile','hostUnpickTile');}
+function clearHostScramble(){hostScramblePicked=[];renderScrambleUI(hostScrambleWord,hostScramblePicked,'h-scramble-slots','h-scramble-tiles','hostPickTile','hostUnpickTile');}
+function submitHostScramble(){onScreenAnswer(hostScramblePicked.map(p=>p.ch).join('').toLowerCase());}
+
+function studentPickTile(idx){studentScramblePicked.push({idx,ch:studentScrambleWord[idx]});sfx.join();renderScrambleUI(studentScrambleWord,studentScramblePicked,'s-scramble-slots','s-scramble-tiles','studentPickTile','studentUnpickTile');}
+function studentUnpickTile(pos){studentScramblePicked.splice(pos,1);renderScrambleUI(studentScrambleWord,studentScramblePicked,'s-scramble-slots','s-scramble-tiles','studentPickTile','studentUnpickTile');}
+function clearStudentScramble(){studentScramblePicked=[];renderScrambleUI(studentScrambleWord,studentScramblePicked,'s-scramble-slots','s-scramble-tiles','studentPickTile','studentUnpickTile');}
+function submitStudentScramble(){submitStudentAnswer(studentScramblePicked.map(p=>p.ch).join('').toLowerCase());}
+
+// === BUILDER & IMPORT ===
+function toggleBuilderFields(){const t=document.getElementById('b-type').value;document.getElementById('b-mc-fields').style.display=t==='mc'?'block':'none';document.getElementById('b-tf-fields').style.display=t==='tf'?'block':'none';document.getElementById('b-scramble-fields').style.display=t==='scramble'?'block':'none';document.getElementById('b-short-fields').style.display=t==='short'?'block':'none';}
+function handleBuilderImage(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(f);}
+window.addEventListener('paste',e=>{if(!document.getElementById('screen-builder').classList.contains('active'))return;const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(item){const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(item.getAsFile());}});
+function addQuestion(){const type=document.getElementById('b-type').value,text=document.getElementById('b-text').value.trim(),time=parseInt(document.getElementById('b-time').value)||20;if(!text)return alert('Enter a question prompt.');let q={type,text,time,img:builderImgData,options:[],answer:0};if(type==='mc'){q.options=[0,1,2,3].map(i=>document.getElementById('b-o'+i).value.trim()||('Option '+(i+1)));q.answer=parseInt(document.getElementById('b-ans').value);}else if(type==='tf'){q.options=['True','False'];q.answer=parseInt(document.getElementById('b-tf-ans').value);}else if(type==='scramble')q.answer=(document.getElementById('b-scramble-ans').value.trim()||'bolt').toLowerCase();else q.answer=document.getElementById('b-short-ans').value.trim();deck.push(q);saveDeck();builderImgData='';document.getElementById('b-text').value='';document.getElementById('b-img-preview').style.display='none';renderDeck();sfx.join();}
+function resetDefaultDeck(){deck=JSON.parse(JSON.stringify(DEFAULT_DECK));saveDeck();renderDeck();}
+function renderDeck(){document.getElementById('deck-count').textContent=deck.length;document.getElementById('deck-list').innerHTML=deck.map((q,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(255,255,255,0.08);border-radius:12px;font-size:0.9rem;"><span class="qa-font"><b>Q${i+1}</b> [${q.type.toUpperCase()}] ${q.text}</span><button class="btn btn-sm btn-coral" onclick="deck.splice(${i},1);saveDeck();renderDeck()">X</button></div>`).join('');}
+function exportQuizJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(deck,null,2)],{type:'application/json'}));a.download='boltquiz-deck.json';a.click();}
+function parseSmartQuizText(raw){const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean),out=[];let cur=null;const flush=()=>{if(cur&&cur.text){if(cur.options.length===0&&cur.type==='mc')cur.type='short';out.push(cur);}cur=null;};for(const line of lines){if(/^(Q\d+|Question\s*\d+|\d+[\.\)])\s+/i.test(line)){flush();cur={type:'mc',text:line.replace(/^(Q\d+|Question\s*\d+|\d+[\.\)])\s+/i,'').trim(),options:[],answer:0,time:20,img:''};}else if(/^[A-D][\.\)]\s+/i.test(line)&&cur){cur.options.push(line.replace(/^[A-D][\.\)]\s+/i,'').trim());}else if(/^(Answer|Ans|Correct)\s*[:\-]\s*/i.test(line)&&cur){const a=line.replace(/^(Answer|Ans|Correct)\s*[:\-]\s*/i,'').trim(),idx=['A','B','C','D'].indexOf(a.toUpperCase()[0]);if(idx>=0&&cur.options.length>=2)cur.answer=idx;else if(/^true$/i.test(a)){cur.type='tf';cur.options=['True','False'];cur.answer=0;}else if(/^false$/i.test(a)){cur.type='tf';cur.options=['True','False'];cur.answer=1;}else cur.answer=a;}else if(!cur){cur={type:'mc',text:line,options:[],answer:0,time:20,img:''};}}flush();return out;}
+async function importAnyQuizFile(e){const file=e.target.files[0];if(!file)return;const status=document.getElementById('import-status'),ext=file.name.split('.').pop().toLowerCase();status.textContent=`Reading ${file.name}...`;try{let imp=[];if(ext==='json')imp=JSON.parse(await file.text());else if(ext==='csv')imp=(await file.text()).split(/\r?\n/).filter(Boolean).slice(1).map(l=>{const c=l.split(',');return{type:c[0]||'mc',text:c[1]||'',options:[c[2]||'',c[3]||'',c[4]||'',c[5]||''].filter(Boolean),answer:isNaN(c[6])?(c[6]||''):parseInt(c[6]),time:parseInt(c[7])||20,img:''};});else if(ext==='xlsx'||ext==='xls'){const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});imp=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1}).slice(1).filter(r=>r[1]||r[0]).map(c=>({type:c[0]||'mc',text:String(c[1]||c[0]),options:[c[2],c[3],c[4],c[5]].filter(Boolean).map(String),answer:isNaN(c[6])?(c[6]||0):parseInt(c[6]),time:parseInt(c[7])||20,img:''}));}else if(ext==='docx'){const res=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});imp=parseSmartQuizText(res.value);}else if(ext==='pdf'){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let t='';for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);t+=(await pg.getTextContent()).items.map(i=>i.str).join('\n')+'\n';}imp=parseSmartQuizText(t);}else if(ext==='pptx'){const m=[...(await file.text()).matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(x=>x[1]);imp=parseSmartQuizText(m.join('\n'));}if(!imp.length)throw new Error('Empty');deck=imp;saveDeck();renderDeck();sfx.correct();status.textContent=`Imported ${deck.length} questions from ${file.name}!`;}catch{status.textContent=`Could not auto-parse ${file.name}. Use "Q1. ...", "A. ...", "Answer: A" or CSV/Excel.`;}}
+
+// === MODES ===
+function startSoloMode(){initAudio();startBGM(128);gameMode='solo';pacingMode='wait';players={solo:{id:'solo',name:'Hero',avatar:0,score:0,correct:0,wrong:0,streak:0,answered:0}};soloDoubleArmed=false;soloShieldArmed=false;document.getElementById('team-strip').style.display='none';document.getElementById('rejoin-mini-card').style.display='none';document.getElementById('h-mode-badge').textContent='SOLO';currentQ=-1;nextQuestion();}
+function startTeamBattle(count){initAudio();startBGM(128);gameMode='team';pacingMode='wait';const defs=[{id:'t0',name:'Fire Red',avatar:5,color:'#ff4757'},{id:'t1',name:'Ice Blue',avatar:0,color:'#00e5ff'},{id:'t2',name:'Solar Gold',avatar:1,color:'#ffc400'},{id:'t3',name:'Emerald',avatar:3,color:'#2ed573'}];players={};teamList=defs.slice(0,count);teamTurnIdx=0;teamList.forEach(t=>players[t.id]={...t,score:0,correct:0,wrong:0,streak:0,answered:0});document.getElementById('team-strip').style.display='grid';document.getElementById('rejoin-mini-card').style.display='none';document.getElementById('h-mode-badge').textContent=`TEAM (${count})`;currentQ=-1;nextQuestion();}
+function renderTeamStrip(){if(gameMode!=='team')return;document.getElementById('team-strip').innerHTML=teamList.map((t,i)=>{const p=players[t.id];return`<div class="team-card ${i===teamTurnIdx?'active-turn':''}" style="border-color:${t.color};"><div style="width:32px;height:32px;">${AVATARS[t.avatar].svg}</div><div><div style="font-weight:900;font-size:0.86rem;">${t.name}</div><div style="color:${t.color};font-weight:900;font-size:1.1rem;">${p.score} pts</div></div></div>`;}).join('');}
+
+function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:4},()=>c[Math.floor(Math.random()*c.length)]).join('');}
+function renderAllQRCodes(){
+  const baseUrl=location.href.split('?')[0];
+  const joinUrl=`${baseUrl}?join=${roomCode}`;
+  document.getElementById('qr-student').innerHTML='';
+  document.getElementById('qr-remote').innerHTML='';
+  document.getElementById('qr-rejoin-mini').innerHTML='';
+  document.getElementById('qr-rejoin-modal').innerHTML='';
+  new QRCode(document.getElementById('qr-student'),{text:joinUrl,width:300,height:300});
+  new QRCode(document.getElementById('qr-remote'),{text:`${baseUrl}?remote=${roomCode}`,width:240,height:240});
+  new QRCode(document.getElementById('qr-rejoin-mini'),{text:joinUrl,width:128,height:128});
+  new QRCode(document.getElementById('qr-rejoin-modal'),{text:joinUrl,width:280,height:280});
+  document.getElementById('rejoin-code-mini').textContent=roomCode;
+  document.getElementById('rejoin-mini-card').style.display='flex';
+}
+function startHostSession(){
+  initAudio();startBGM(108);gameMode='live';roomCode=genCode();players={};currentQ=-1;phase='lobby';hostConns={};
+  document.getElementById('team-strip').style.display='none';
+  document.getElementById('h-mode-badge').textContent=pacingMode==='independent'?'INDEPENDENT':'LIVE';
+  document.getElementById('room-code').textContent=roomCode;document.getElementById('joined-list').innerHTML='';document.getElementById('joined-count').textContent='0';
+  showScreen('host-lobby');
+  renderAllQRCodes();
+  if(peer)peer.destroy();
+  peer=new Peer('BOLTQUIZ-'+roomCode);
+  peer.on('open',()=>document.getElementById('host-status').innerHTML='<span class="status-dot"></span>Live! Students scan QR to join.');
+  peer.on('error',()=>document.getElementById('host-status').textContent='Offline mode — add demo bots to test.');
+  peer.on('connection',conn=>{conn.on('data',msg=>handleHostMessage(conn,msg));conn.on('close',()=>{delete hostConns[conn.peer];});});
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body {
-  height: 100%; width: 100%; overflow: hidden;
-  font-family: 'Balsamiq Sans', system-ui, -apple-system, sans-serif;
-  background: var(--bg-deep); color: var(--text);
-  -webkit-tap-highlight-color: transparent;
+function initIndependentStateForPlayer(p){
+  p.indDeck = activeDeck.map((_,i)=>i);
+  p.indPos = 0;
+  p.indLoop = 1;
+  p.indTries = 0;
+  p.answered = p.answered || 0;
 }
-.qa-font { font-family: 'Balsamiq Sans', system-ui, sans-serif; }
-
-/* === RICHER ARCADE BACKGROUND & FX === */
-.arena-bg {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(circle at 16% 14%, rgba(255, 196, 0, 0.28), transparent 44%),
-    radial-gradient(circle at 84% 18%, rgba(0, 229, 255, 0.28), transparent 44%),
-    radial-gradient(circle at 50% 88%, rgba(165, 94, 234, 0.26), transparent 52%),
-    linear-gradient(160deg, #0b1440 0%, #10194e 45%, #070b24 100%);
-}
-.sparks { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
-.spark {
-  position: absolute; bottom: -12px; width: 5px; height: 16px; border-radius: 99px;
-  background: linear-gradient(to top, transparent, #ffc400);
-  opacity: 0.8; animation: rise linear infinite;
-}
-.spark.ice { background: linear-gradient(to top, transparent, #00e5ff); }
-@keyframes rise {
-  0% { transform: translateY(0) scale(1); opacity: 0; }
-  15% { opacity: 0.85; }
-  100% { transform: translateY(-108vh) scale(0.4); opacity: 0; }
-}
-.bolt-side {
-  position: fixed; top: 0; height: 100vh; width: 92px; opacity: 0.48;
-  pointer-events: none; z-index: 1; filter: drop-shadow(0 0 14px rgba(0,229,255,0.7));
-}
-.bolt-left { left: -12px; }
-.bolt-right { right: -12px; }
-#fx-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
-#lightning-flash {
-  position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none;
-  z-index: 45; transition: opacity 0.12s ease;
-}
-#lightning-flash.active { opacity: 0.65; }
-
-body.shake { animation: screenShake 0.24s ease; }
-@keyframes screenShake {
-  0%,100%{transform:translate(0,0)} 25%{transform:translate(-6px,4px)} 50%{transform:translate(6px,-4px)} 75%{transform:translate(-4px,-2px)}
-}
-body.low-fx .sparks, body.low-fx .bolt-side, body.low-fx .corner-mascot { display: none !important; }
-
-/* === APP SHELL === */
-.app {
-  position: relative; z-index: 5; height: 100vh; width: 100vw;
-  display: flex; flex-direction: column; padding: 10px 14px; gap: 10px;
-}
-.topbar {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 8px 14px; border-radius: 16px;
-  background: rgba(11, 18, 46, 0.82); border: 1px solid var(--card-border);
-  backdrop-filter: blur(10px); flex-shrink: 0;
-}
-body.home-mode .topbar, body.student-mode .teacher-only { display: none !important; }
-.brand { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-.brand-title { font-weight: 900; font-size: 1.05rem; letter-spacing: 0.6px; color: var(--gold); }
-.brand-sub { font-size: 0.72rem; color: var(--cyan); font-weight: 700; }
-.top-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-.screens-wrap { flex: 1; min-height: 0; position: relative; display: flex; }
-.screen { display: none; width: 100%; height: 100%; flex-direction: column; min-height: 0; }
-.screen.active { display: flex; }
-
-.card {
-  background: var(--card-bg); border: 1.5px solid var(--card-border);
-  border-radius: 22px; padding: 16px; backdrop-filter: blur(14px);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+function sendNextIndependentQ(conn, p){
+  if(!p.indDeck || p.indDeck.length===0) initIndependentStateForPlayer(p);
+  if(p.indPos >= p.indDeck.length){
+    p.indDeck = shuffleArray(activeDeck.map((_,i)=>i));
+    p.indPos = 0;
+    p.indLoop = (p.indLoop||1) + 1;
+  }
+  const qIdx = p.indDeck[p.indPos];
+  p.curQIdx = qIdx;
+  p.indTries = 0;
+  const pq = publicQ(activeDeck[qIdx]);
+  conn.send({type:'question', q:pq, pacing:'independent', loop:p.indLoop, qPos:p.indPos+1, qTotal:p.indDeck.length});
 }
 
-/* === BUTTONS === */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 10px 18px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.22);
-  background: rgba(30, 64, 175, 0.85); color: #fff; font-family: inherit;
-  font-weight: 800; font-size: 0.95rem; cursor: pointer;
-  box-shadow: 0 4px 0 rgba(0,0,0,0.35);
-  transition: transform 0.1s, filter 0.15s;
-}
-.btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
-.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.35); }
-.btn-sm { padding: 6px 12px; font-size: 0.84rem; border-radius: 11px; }
-.btn-gold { background: linear-gradient(135deg, #ffe066, #f59e0b); color: #1e1b4b; border-color: #fff3b0; }
-.btn-emerald { background: linear-gradient(135deg, #34d399, #059669); border-color: #a7f3d0; }
-.btn-violet { background: linear-gradient(135deg, #c084fc, #7e22ce); border-color: #e9d5ff; }
-.btn-coral { background: linear-gradient(135deg, #ff6b6b, #dc2626); border-color: #fecaca; }
-.btn-ghost { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); }
-
-/* === HOME HUB === */
-.hero {
-  margin: auto; width: 100%; max-width: 980px;
-  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px;
-}
-.hero-logo-stage { position: relative; width: 122px; height: 122px; display: grid; place-items: center; }
-.hero-aura {
-  position: absolute; inset: -14px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,196,0,0.35), rgba(0,229,255,0.22), transparent 70%);
-  filter: blur(10px);
-}
-.crest-ring { position: absolute; inset: 0; animation: spinSlow 18s linear infinite; }
-@keyframes spinSlow { to { transform: rotate(360deg); } }
-.hero-crest { width: 88%; height: 88%; position: relative; z-index: 2; }
-.title-forged {
-  font-size: clamp(2.8rem, 7.2vh, 5rem); font-weight: 900; letter-spacing: 2.5px;
-  background: linear-gradient(180deg, #fffde7 0%, #ffd600 50%, #ff6d00 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 6px 0 rgba(0,0,0,0.65)) drop-shadow(0 0 22px rgba(255,196,0,0.35));
-}
-.title-blue {
-  background: linear-gradient(180deg, #e0f7fa 0%, #00e5ff 55%, #0284c7 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 18px rgba(0,229,255,0.45));
-}
-.tagline { font-size: 1.05rem; color: var(--cyan); font-weight: 700; margin-top: -8px; }
-.mode-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; margin-top: 6px; }
-.mode-card {
-  display: flex; align-items: center; gap: 14px; padding: 20px 18px; border-radius: 22px;
-  cursor: pointer; text-align: left; border: 2.5px solid rgba(255,255,255,0.35);
-  box-shadow: 0 8px 0 rgba(0,0,0,0.38), inset 0 2px 12px rgba(255,255,255,0.22);
-  transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
-}
-.mode-solo {
-  background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
-  border-color: #fde68a;
-}
-.mode-team {
-  background: linear-gradient(135deg, #ef4444 0%, #991b1b 100%);
-  border-color: #fecaca;
-}
-.mode-live {
-  background: linear-gradient(135deg, #06b6d4 0%, #1d4ed8 100%);
-  border-color: #a5f3fc;
-}
-.mode-card:hover { transform: translateY(-5px) scale(1.03); filter: brightness(1.1); border-color: #fff; }
-.mode-card:active { transform: translateY(2px); }
-.mode-ico { width: 48px; height: 48px; flex-shrink: 0; }
-.mode-card h3 { font-size: 1.28rem; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.4); }
-.mode-card p { font-size: 0.88rem; color: rgba(255,255,255,0.92); font-weight: 700; }
-.deck-preview-pill {
-  padding: 6px 14px; border-radius: 99px; background: rgba(255,196,0,0.14);
-  border: 1px solid rgba(255,196,0,0.45); font-size: 0.9rem; color: var(--gold);
-}
-.home-actions-row, .home-util-dock { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.credit-pill { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
-.corner-mascot {
-  position: fixed; bottom: 18px; width: 92px; height: 92px; opacity: 0.78;
-  pointer-events: none; z-index: 2; animation: floatY 3.6s ease-in-out infinite;
-}
-.corner-mascot-left { left: 22px; }
-.corner-mascot-right { right: 22px; animation-delay: 1.2s; }
-@keyframes floatY { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
-
-/* === FORMS & BUILDER === */
-input, textarea, select {
-  width: 100%; padding: 9px 12px; border-radius: 12px;
-  border: 1.5px solid rgba(255,255,255,0.2); background: rgba(7, 11, 30, 0.8);
-  color: #fff; font-family: inherit; font-size: 0.95rem; margin-bottom: 8px;
-}
-label { display: block; font-size: 0.8rem; font-weight: 800; color: var(--cyan); margin: 4px 0; }
-.builder-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0; overflow-y: auto; }
-.builder-col { overflow-y: auto; padding-right: 4px; }
-
-/* === LOBBY === */
-.lobby-split { display: grid; grid-template-columns: 360px 1fr; gap: 14px; height: 100%; min-height: 0; }
-.lobby-qr-pane { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
-.qr-large { padding: 12px; background: #fff; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
-.room-code-box {
-  font-size: 2.3rem; font-weight: 900; letter-spacing: 6px; color: var(--gold);
-  background: rgba(255,196,0,0.12); border: 2px solid var(--gold);
-  padding: 6px 20px; border-radius: 14px;
-}
-.status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--emerald); margin-right: 6px; }
-.lobby-players-pane { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
-.player-grid { display: flex; flex-wrap: wrap; gap: 8px; overflow-y: auto; align-content: flex-start; }
-.player-chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-  border-radius: 99px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.22);
-  font-weight: 800; font-size: 0.92rem;
-}
-.kick-btn {
-  border: none; background: rgba(255,71,87,0.85); color: #fff; border-radius: 50%;
-  width: 20px; height: 20px; cursor: pointer; font-weight: 900; font-size: 0.72rem;
+function handleHostMessage(conn,msg){
+  if(msg.type==='join'){
+    hostConns[conn.peer]=conn;
+    const ex=Object.values(players).find(p=>p.name.toLowerCase()===msg.name.toLowerCase());
+    if(ex){
+      delete players[ex.id];
+      ex.id=conn.peer;
+      players[conn.peer]=ex;
+    }else{
+      players[conn.peer]={id:conn.peer,name:msg.name,avatar:msg.avatar,score:0,correct:0,wrong:0,streak:0,answered:0};
+    }
+    const p=players[conn.peer];
+    sfx.join();renderLobbyPlayers();
+    conn.send({type:'joined',score:p.score,rejoined:!!ex});
+    if(phase==='question'){
+      if(pacingMode==='independent') sendNextIndependentQ(conn, p);
+      else conn.send({type:'question',q:publicQ(activeDeck[currentQ]),pacing:'wait'});
+    }else if(phase==='ended'){
+      const sorted=Object.values(players).sort((a,b)=>b.score-a.score);
+      const idx=sorted.findIndex(x=>x.id===p.id);
+      conn.send({type:'ended',rank:idx+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});
+    }
+  }else if(msg.type==='answer'&&phase==='question'){
+    if(pacingMode==='independent') recordIndependentAnswer(conn, conn.peer, msg.value, msg.doublePts, msg.shield, false);
+    else recordAnswer(conn.peer,msg.value,msg.doublePts,msg.shield);
+  }else if(msg.type==='skip'&&phase==='question'&&pacingMode==='independent'){
+    recordIndependentAnswer(conn, conn.peer, '', false, false, true);
+  }else if(msg.type==='remote-cmd'){
+    if(msg.cmd==='start')startLiveQuiz();else if(msg.cmd==='freeze')useFreezeTime();else if(msg.cmd==='pause')togglePause();
+    else if(msg.cmd==='reveal')revealLearningTime();else if(msg.cmd==='next')nextQuestion();else if(msg.cmd==='end')endGame();
+  }
 }
 
-/* === GAMEPLAY LAYOUT (UPGRADED 1–3) === */
-.game-layout { display: grid; grid-template-columns: 1fr 310px; gap: 14px; height: 100%; min-height: 0; }
-.game-stage { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; overflow: hidden; }
-
-.q-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.badge {
-  padding: 5px 12px; border-radius: 99px; font-weight: 900; font-size: 0.86rem;
-  background: rgba(255,196,0,0.18); border: 1.5px solid var(--gold); color: var(--gold);
-}
-.timer-wrap { display: flex; align-items: center; gap: 10px; }
-.ring-wrap { position: relative; width: 44px; height: 44px; }
-.ring-text {
-  position: absolute; inset: 0; display: grid; place-items: center;
-  font-size: 0.7rem; font-weight: 900; color: #fff;
-}
-.timer-pill {
-  min-width: 56px; text-align: center; padding: 6px 14px; border-radius: 99px;
-  font-size: 1.4rem; font-weight: 900; color: var(--cyan);
-  background: rgba(0,229,255,0.14); border: 2px solid var(--cyan);
-}
-.timer-pill.urgent { color: var(--coral); border-color: var(--coral); animation: pulseUrgent 0.6s infinite alternate; }
-@keyframes pulseUrgent { to { transform: scale(1.08); } }
-
-.timer-track { height: 10px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; flex-shrink: 0; }
-.timer-fill {
-  height: 100%; width: 100%; border-radius: 99px;
-  background: linear-gradient(90deg, var(--coral), var(--gold), var(--cyan));
-  transition: width 0.25s linear;
-}
-
-/* UPGRADE #3: Question Progress Dots Strip */
-.q-dots-strip {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 14px; flex-shrink: 0; padding: 2px 0;
-}
-.q-dot {
-  width: 12px; height: 12px; border-radius: 50%;
-  background: rgba(255,255,255,0.2); border: 1.5px solid rgba(255,255,255,0.3);
-  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-.q-dot.current {
-  background: var(--gold); border-color: #fff; transform: scale(1.3);
-  box-shadow: 0 0 10px rgba(255,196,0,0.85);
-}
-.q-dot.done-correct { background: var(--emerald); border-color: #d1fae5; box-shadow: 0 0 8px rgba(46,213,115,0.6); }
-.q-dot.done-wrong { background: var(--coral); border-color: #fee2e2; box-shadow: 0 0 8px rgba(255,71,87,0.6); }
-
-.powerup-bar { display: flex; justify-content: center; gap: 10px; flex-shrink: 0; }
-
-/* UPGRADE #1: Full-Height Question Stage Box + Tall Answer Tiles */
-.q-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.q-stage-box {
-  flex: 1; min-height: 120px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  padding: 18px 24px; border-radius: 20px;
-  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,229,255,0.04));
-  border: 1.5px solid rgba(0,229,255,0.26);
-  box-shadow: inset 0 0 32px rgba(0,229,255,0.06);
-}
-.q-prompt-row {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  text-align: center; flex-wrap: wrap;
-}
-.q-text {
-  font-size: clamp(1.8rem, 4.8vh, 3.4rem); font-weight: 900; line-height: 1.2;
-  color: #fff; text-shadow: 0 3px 10px rgba(0,0,0,0.5);
-}
-.q-img { max-height: 22vh; border-radius: 14px; border: 2px solid rgba(255,255,255,0.25); object-fit: contain; }
-
-.options-grid {
-  flex: 1.2; min-height: 0;
-  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
-}
-.opt-btn {
-  position: relative; overflow: hidden; height: 100%; min-height: 76px;
-  display: flex; align-items: center; justify-content: center; gap: 14px;
-  padding: 14px 22px; border-radius: 18px; border: 2.5px solid rgba(255,255,255,0.35);
-  color: #fff; font-family: inherit; font-weight: 900;
-  font-size: clamp(1.35rem, 3.3vh, 2.35rem);
-  cursor: pointer; text-align: center;
-  box-shadow: 0 6px 0 rgba(0,0,0,0.35), inset 0 4px 10px rgba(255,255,255,0.25);
-  transition: transform 0.1s, filter 0.15s, opacity 0.25s;
-}
-.opt-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
-.opt-btn:active { transform: translateY(3px); }
-.opt-0 { background: linear-gradient(180deg, #ef5350, #b71c1c); }
-.opt-1 { background: linear-gradient(180deg, #42a5f5, #1565c0); }
-.opt-2 { background: linear-gradient(180deg, #ffca28, #ef6c00); color: #1f1600; }
-.opt-3 { background: linear-gradient(180deg, #66bb6a, #2e7d32); }
-.opt-btn.correct { outline: 4px solid #fff; filter: brightness(1.22); transform: scale(1.02); }
-.opt-btn.dimmed { opacity: 0.34; filter: grayscale(0.45); }
-.opt-btn .opt-text { position: relative; z-index: 2; }
-.opt-btn .bar-fill {
-  position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,255,255,0.22);
-  pointer-events: none; z-index: 1; transition: width 0.35s ease;
+function recordIndependentAnswer(conn, id, val, doublePts, shield, isSkip){
+  const p=players[id]; if(!p)return;
+  const q=activeDeck[p.curQIdx ?? 0]; if(!q)return;
+  if(isSkip){
+    p.indPos++; p.answered++; p.streak=0;
+    conn.send({type:'result',correct:false,retry:false,skipped:true,streak:0,score:p.score,autoNext:true});
+    renderLeaderboard();
+    setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},650);
+    return;
+  }
+  p.indTries=(p.indTries||0)+1;
+  let isCorrect=(q.type==='short'||q.type==='scramble')?(!q.answer||String(val).trim().toLowerCase()===String(q.answer).trim().toLowerCase()):(parseInt(val)===parseInt(q.answer));
+  if(isCorrect){
+    p.correct++; p.answered++; p.streak++;
+    p.score+=(1000+(p.streak>=3?200:0))*(doublePts?2:1);
+    p.indPos++;
+    conn.send({type:'result',correct:true,retry:false,streak:p.streak,score:p.score,autoNext:true});
+    renderLeaderboard();
+    setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},750);
+    return;
+  }
+  if(retryOn && p.indTries===1 && q.type!=='short'){
+    conn.send({type:'result',correct:false,retry:true,streak:p.streak,score:p.score,autoNext:false});
+    return;
+  }
+  p.wrong++; p.answered++; if(!shield)p.streak=0;
+  if(!missedQuestions.includes(q))missedQuestions.push(q);
+  p.indPos++;
+  conn.send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score,autoNext:true});
+  renderLeaderboard();
+  setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},850);
 }
 
-/* TEAM STRIP */
-.team-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
-.team-card {
-  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px;
-  background: rgba(255,255,255,0.08); border: 2px solid transparent;
-}
-.team-card.active-turn { background: rgba(255,196,0,0.18); transform: scale(1.03); }
+function kickPlayer(id){delete players[id];if(hostConns[id]){hostConns[id].close();delete hostConns[id];}renderLobbyPlayers();}
+function renderLobbyPlayers(){const list=Object.values(players);document.getElementById('joined-count').textContent=list.length;document.getElementById('joined-list').innerHTML=list.map(p=>`<div class="player-chip"><span style="width:28px;height:28px;display:inline-block;">${AVATARS[p.avatar]?.svg||''}</span>${p.name}<button class="kick-btn" onclick="kickPlayer('${p.id}')">X</button></div>`).join('');}
+function addDemoBot(){const id='bot-'+Math.random().toString(36).slice(2,6),names=['12 Mia','05 Leo','18 Kai','03 Chloe','21 Ethan','09 Hana','14 Noah','07 Ruby'];players[id]={id,name:names[Math.floor(Math.random()*names.length)],avatar:Math.floor(Math.random()*AVATARS.length),score:0,correct:0,wrong:0,streak:0,answered:0};sfx.join();renderLobbyPlayers();}
+function broadcast(p){Object.values(hostConns).forEach(c=>{try{c.send(p);}catch{}});}
+function shuffleWord(w){const s=String(w).toLowerCase();let out=s.split('').sort(()=>Math.random()-0.5).join('');if(out===s&&s.length>1)out=s.split('').reverse().join('');return out;}
+function publicQ(q){return{type:q.type,text:q.text,options:q.options,scrambled:q.type==='scramble'?shuffleWord(q.answer):''};}
 
-/* SCRAMBLE */
-.scramble-slots, .scramble-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; }
-.scramble-slot {
-  width: 48px; height: 52px; border-radius: 12px; border: 2px dashed rgba(255,255,255,0.4);
-  display: grid; place-items: center; font-size: 1.5rem; font-weight: 900;
+function startLiveQuiz(){
+  if(!activeDeck.length)return alert('Add a question first!');
+  if(pacingMode==='independent') startIndependentSprint();
+  else { currentQ=-1; nextQuestion(); }
 }
-.scramble-slot.filled { border-style: solid; border-color: var(--cyan); background: rgba(0,229,255,0.2); cursor: pointer; }
-.scramble-tile {
-  width: 48px; height: 52px; border-radius: 12px; border: 2px solid var(--gold);
-  background: linear-gradient(180deg, #ffe066, #f59e0b); color: #1e1b4b;
-  font-size: 1.5rem; font-weight: 900; cursor: pointer;
-}
-.scramble-tile.used { opacity: 0.25; pointer-events: none; }
 
-/* UPGRADE #2: RIGHT SIDEBAR + SOLO HERO HUD */
-.lb-sidebar { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; overflow: hidden; }
-.lb-sidebar h3 { text-align: center; color: var(--gold); font-size: 1.25rem; }
-.lb-bars { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
-.lb-row { display: flex; flex-direction: column; gap: 4px; }
-.lb-row-top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 0.9rem; }
-.lb-name { display: inline-flex; align-items: center; gap: 6px; }
-.lb-track { height: 10px; border-radius: 99px; background: rgba(0,0,0,0.45); overflow: hidden; }
-.lb-bar { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--gold), var(--cyan)); transition: width 0.35s ease; }
-.q-progress-mini { margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 99px; background: rgba(0,229,255,0.2); color: var(--cyan); }
+function startIndependentSprint(){
+  clearInterval(qTimer); clearInterval(botSprintTimer);
+  phase='question'; paused=false;
+  maxTime=selectedTotalMin*60; timeLeft=maxTime;
+  document.getElementById('h-mode-badge').textContent='INDEPENDENT';
+  document.getElementById('h-q-num').textContent=`${activeDeck.length} Q Deck • Auto-Shuffle`;
+  document.getElementById('h-ring-wrap').style.display='none';
+  document.getElementById('h-learn-btn').style.display='none';
+  document.getElementById('h-next-btn').style.display='none';
+  document.getElementById('h-read-btn').style.display='none';
+  document.getElementById('h-q-img').style.display='none';
+  document.getElementById('h-scramble-area').style.display='none';
+  document.getElementById('h-short-results').style.display='none';
+  document.getElementById('h-options').innerHTML='';
+  document.getElementById('h-retry-msg').textContent='';
+  document.getElementById('h-q-text').innerHTML='⚡ Independent Sprint Active!<br><span style="font-size:0.55em;color:var(--cyan);">Answer on your device — deck reshuffles when finished!</span>';
+  showScreen('host-game');
+  Object.values(players).forEach(p=>{
+    initIndependentStateForPlayer(p);
+    if(hostConns[p.id]) sendNextIndependentQ(hostConns[p.id], p);
+  });
+  renderLeaderboard(); updateTimerUI(); startBGM(128);
+  botSprintTimer=setInterval(()=>{
+    if(paused||phase!=='question')return;
+    Object.values(players).filter(p=>p.id.startsWith('bot-')).forEach(b=>{
+      if(Math.random()<0.45){
+        b.answered++;
+        if(Math.random()<0.72){b.correct++;b.streak++;b.score+=1000+(b.streak>=3?200:0);}
+        else{b.wrong++;b.streak=0;}
+      }
+    });
+    renderLeaderboard();
+  },2400);
+  qTimer=setInterval(()=>{
+    if(paused)return;
+    timeLeft--; updateTimerUI();
+    if(timeLeft===10)startBGM(148);
+    if(timeLeft<=5&&timeLeft>0)sfx.tick();
+    if(timeLeft<=0)endGame();
+  },1000);
+}
 
-.solo-hero-hud {
-  display: none; flex-direction: column; align-items: center; justify-content: center;
-  gap: 16px; height: 100%; text-align: center; padding: 8px;
-}
-.solo-hero-avatar {
-  width: 120px; height: 120px; border-radius: 50%;
-  filter: drop-shadow(0 0 18px rgba(0,229,255,0.45));
-  animation: floatY 3.2s ease-in-out infinite;
-}
-.solo-score-big {
-  font-size: 3rem; font-weight: 900; color: var(--gold);
-  line-height: 1; text-shadow: 0 4px 14px rgba(255,196,0,0.4);
-}
-.solo-score-label { font-size: 0.85rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
-.solo-streak-pill {
-  padding: 8px 20px; border-radius: 99px;
-  background: linear-gradient(135deg, rgba(255,107,0,0.28), rgba(255,196,0,0.22));
-  border: 2px solid var(--gold); color: #fff; font-weight: 900; font-size: 1.08rem;
-}
-.solo-acc-box { width: 100%; display: flex; flex-direction: column; gap: 6px; }
-.solo-acc-stats { display: flex; justify-content: space-between; font-size: 0.88rem; font-weight: 900; }
-.solo-acc-track { height: 12px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
-.solo-acc-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--emerald), var(--cyan)); transition: width 0.35s ease; }
+function nextQuestion(){
+  clearInterval(qTimer);currentQ++;if(currentQ>=activeDeck.length)return endGame();
+  if(gameMode==='team'&&currentQ>0)teamTurnIdx=(teamTurnIdx+1)%teamList.length;
+  phase='question';paused=false;answersThisQ={};triesThisQ={};
+  const q=activeDeck[currentQ];maxTime=selectedTime||q.time||20;timeLeft=maxTime;
+  document.getElementById('h-ring-wrap').style.display='block';
+  document.getElementById('h-learn-btn').style.display='inline-flex';
+  document.getElementById('h-next-btn').style.display='inline-flex';
+  document.getElementById('h-read-btn').style.display='inline-flex';
+  document.getElementById('h-q-num').textContent=`Q ${currentQ+1}/${activeDeck.length}`;
+  document.getElementById('h-q-text').textContent=q.text;
+  document.getElementById('h-pause-btn').textContent='Pause';
+  document.getElementById('h-retry-msg').textContent='';
+  document.getElementById('h-freeze-btn').style.display=powerupsOn?'inline-flex':'none';
+  document.getElementById('solo-powerups').style.display=(gameMode==='solo'&&powerupsOn)?'flex':'none';
+  const imgEl=document.getElementById('h-q-img');if(q.img){imgEl.src=q.img;imgEl.style.display='block';}else imgEl.style.display='none';
+  renderTeamStrip();
 
-.rejoin-mini-card {
-  display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 14px;
-  background: rgba(0,229,255,0.12); border: 1.5px solid var(--cyan); cursor: pointer;
+  const optBox=document.getElementById('h-options'),srBox=document.getElementById('h-short-results'),scBox=document.getElementById('h-scramble-area');
+  scBox.style.display='none';srBox.style.display='none';optBox.innerHTML='';
+  const pq=publicQ(q);
+  if(q.type==='scramble'){
+    scBox.style.display='block';
+    hostScrambleWord=pq.scrambled.split('');hostScramblePicked=[];
+    renderScrambleUI(hostScrambleWord,hostScramblePicked,'h-scramble-slots','h-scramble-tiles','hostPickTile','hostUnpickTile');
+    document.getElementById('h-solo-scramble-in').style.display=(gameMode!=='live')?'flex':'none';
+  }else if(q.type==='short'){
+    srBox.style.display='block';srBox.innerHTML='<p style="color:var(--muted);">Waiting for short responses...</p>';
+  }else{
+    optBox.innerHTML=q.options.map((o,i)=>`<button class="opt-btn opt-${i}" id="h-opt-${i}" onclick="onScreenAnswer(${i})"><span>${['▲','◆','●','■'][i]}</span><span class="opt-text">${o}</span><div class="bar-fill" id="h-bar-${i}" style="width:0%"></div></button>`).join('');
+  }
+  showScreen('host-game');renderLeaderboard();updateTimerUI();updateAnswerRing();
+  if(gameMode==='live'){
+    broadcast({type:'question',q:pq,pacing:'wait'});
+    Object.values(players).filter(p=>p.id.startsWith('bot-')).forEach(b=>{setTimeout(()=>{if(phase==='question'&&q.type!=='short')recordAnswer(b.id,Math.floor(Math.random()*(q.options.length||2)),false,false);},1200+Math.random()*3000);});
+  }
+  startBGM(128);
+  qTimer=setInterval(()=>{if(paused)return;timeLeft--;updateTimerUI();if(timeLeft===5)startBGM(148);if(timeLeft<=5&&timeLeft>0)sfx.tick();if(timeLeft<=0)revealLearningTime();},1000);
 }
-.qr-mini { background: #fff; padding: 4px; border-radius: 8px; flex-shrink: 0; }
-.qr-mini img, .qr-mini canvas { width: 64px !important; height: 64px !important; display: block; }
-.rejoin-mini-meta { display: flex; flex-direction: column; font-size: 0.78rem; }
-.rejoin-mini-meta strong { font-size: 1.25rem; color: var(--gold); letter-spacing: 2px; }
 
-/* === RESULTS === */
-.results-layout { display: flex; flex-direction: column; gap: 12px; height: 100%; text-align: center; overflow: hidden; }
-.podium { display: flex; justify-content: center; align-items: flex-end; gap: 14px; margin: 6px 0; }
-.podium-slot {
-  width: 140px; padding: 12px 10px; border-radius: 18px 18px 8px 8px;
-  background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.25);
+function updateTimerUI(){
+  const el=document.getElementById('h-timer');
+  el.textContent=pacingMode==='independent'?formatMMSS(timeLeft):timeLeft;
+  el.classList.toggle('urgent',pacingMode==='independent'?timeLeft<=10:timeLeft<=5);
+  document.getElementById('h-timer-bar').style.width=Math.max(0,(timeLeft/maxTime)*100)+'%';
 }
-.podium-1 { border-color: var(--gold); background: rgba(255,196,0,0.2); padding-bottom: 24px; }
-.table-wrap { flex: 1; overflow-y: auto; border-radius: 14px; border: 1px solid rgba(255,255,255,0.15); }
-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
-th { background: rgba(0,229,255,0.14); color: var(--cyan); position: sticky; top: 0; }
+function updateAnswerRing(){const total=Math.max(Object.keys(players).length,1),done=Object.keys(answersThisQ).length;document.getElementById('h-ring-text').textContent=`${done}/${total}`;document.getElementById('h-ring-arc').style.strokeDashoffset=94.2*(1-done/total);if(autoRevealOn&&gameMode==='live'&&pacingMode==='wait'&&done>=total&&total>0&&phase==='question'){setTimeout(()=>{if(phase==='question')revealLearningTime();},900);}}
+function useFreezeTime(){timeLeft+=pacingMode==='independent'?15:5;maxTime=Math.max(maxTime,timeLeft);updateTimerUI();sfx.freeze();}
+function togglePause(){paused=!paused;document.getElementById('h-pause-btn').textContent=paused?'Resume':'Pause';if(paused)stopBGM();else if(phase==='question')startBGM(currentBPM);}
+function activateSoloDouble(){soloDoubleArmed=true;flashLightning();}
+function activateSoloShield(){soloShieldArmed=true;sfx.freeze();}
+function speakQuestion(){if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(activeDeck[currentQ]?.text||'');u.lang='en-US';u.rate=0.92;window.speechSynthesis.speak(u);}
+function pickRandomStudent(){const list=Object.values(players);if(!list.length)return;const p=list[Math.floor(Math.random()*list.length)];document.getElementById('pick-avatar').innerHTML=AVATARS[p.avatar]?.svg||'';document.getElementById('pick-name').textContent=p.name;sfx.join();document.getElementById('modal-pick').classList.add('open');}
 
-/* === AVATAR PICKER & MODALS === */
-.avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 12px; }
-.avatar-opt {
-  padding: 6px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.15);
-  background: rgba(255,255,255,0.06); text-align: center; cursor: pointer;
+function onScreenAnswer(val){
+  if(phase!=='question')return;
+  const id=gameMode==='solo'?'solo':teamList[teamTurnIdx].id;
+  const locked=recordAnswer(id,val,soloDoubleArmed,soloShieldArmed);
+  soloDoubleArmed=false;soloShieldArmed=false;
+  if(gameMode==='team')renderTeamStrip();
+  if(locked)revealLearningTime();
 }
-.avatar-opt.selected { border-color: var(--gold); background: rgba(255,196,0,0.22); }
-.modal-backdrop {
-  position: fixed; inset: 0; background: rgba(4, 7, 20, 0.78); backdrop-filter: blur(8px);
-  display: none; align-items: center; justify-content: center; z-index: 60; padding: 14px;
-}
-.modal-backdrop.open { display: flex; }
-.modal-box { width: 100%; max-width: 440px; text-align: center; }
-.settings-hero-badge {
-  display: inline-block; padding: 4px 12px; border-radius: 99px; font-size: 0.78rem;
-  font-weight: 900; color: var(--cyan); background: rgba(0,229,255,0.16); margin-bottom: 8px;
-}
-.pacing-grid, .team-pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-.preset-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }
-.preset-pill {
-  padding: 8px 6px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.2);
-  background: rgba(255,255,255,0.08); color: #fff; font-weight: 800; cursor: pointer;
-}
-.preset-pill.active { background: var(--gold); color: #1e1b4b; border-color: #fff; }
-.toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 0.9rem; font-weight: 700; }
-.switch { position: relative; display: inline-block; width: 44px; height: 24px; }
-.switch input { opacity: 0; width: 0; height: 0; }
-.slider {
-  position: absolute; cursor: pointer; inset: 0; background: rgba(255,255,255,0.2);
-  border-radius: 99px; transition: 0.2s;
-}
-.slider:before {
-  content: ""; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px;
-  background: #fff; border-radius: 50%; transition: 0.2s;
-}
-.switch input:checked + .slider { background: var(--emerald); }
-.switch input:checked + .slider:before { transform: translateX(20px); }
 
-/* === FEEDBACK ANIMATIONS === */
-.strike-pop { animation: strikePop 0.32s ease; }
-@keyframes strikePop { 0%{transform:scale(1)} 50%{transform:scale(1.02);box-shadow:0 0 28px var(--emerald)} 100%{transform:scale(1)} }
-.wrong-flash { animation: wrongFlash 0.35s ease; }
-@keyframes wrongFlash { 0%,100%{box-shadow:0 14px 36px rgba(0,0,0,0.42)} 50%{box-shadow:0 0 28px var(--coral)} }
-.shake-it { animation: screenShake 0.28s ease; }
+function recordAnswer(id,val,doublePts,shield){
+  if(answersThisQ[id]!==undefined||!players[id])return true;
+  const q=activeDeck[currentQ],p=players[id];
+  const tries=(triesThisQ[id]||0)+1; triesThisQ[id]=tries;
+  let isCorrect=(q.type==='short'||q.type==='scramble')?(!q.answer||String(val).trim().toLowerCase()===String(q.answer).trim().toLowerCase()):(parseInt(val)===parseInt(q.answer));
 
-.app-footer { text-align: center; font-size: 0.75rem; color: var(--muted); flex-shrink: 0; }
-.standing-card { padding: 14px; border-radius: 18px; background: rgba(255,255,255,0.08); }
-.standing-rank { font-size: 3rem; font-weight: 900; color: var(--gold); }
-
-/* === RESPONSIVE === */
-@media (max-width: 860px) {
-  .mode-pills { grid-template-columns: 1fr; }
-  .lobby-split { grid-template-columns: 1fr; overflow-y: auto; }
-  .game-layout { grid-template-columns: 1fr; grid-template-rows: 1fr 165px; }
-  .options-grid { grid-template-columns: 1fr; }
-  .builder-grid { grid-template-columns: 1fr; }
-  .qr-large img, .qr-large canvas { width: 160px !important; height: 160px !important; }
-  .brand-sub { display: none; }
-  .hero-logo-stage { width: 96px; height: 96px; }
-  .title-forged { font-size: 2.5rem; letter-spacing: 1px; }
-  .corner-mascot { display: none !important; }
+  if(isCorrect){
+    answersThisQ[id]=val; p.correct++; p.answered++; p.streak++;
+    const bonus=Math.round(Math.min(timeLeft,maxTime-2)*15);
+    p.score+=(1000+Math.max(0,bonus)+(p.streak>=3?200:0))*(doublePts?2:1);
+    if(doublePts)flashLightning();else sfx.correct(p.streak);
+    if(gameMode!=='live'){animateCard('host-stage-card','strike-pop');document.getElementById('h-retry-msg').textContent='';}
+    if(hostConns[id])hostConns[id].send({type:'result',correct:true,retry:false,streak:p.streak,score:p.score});
+    updateAnswerRing();renderLeaderboard();return true;
+  }
+  if(retryOn && tries===1 && q.type!=='short'){
+    sfx.wrong();
+    if(gameMode!=='live'){animateCard('host-stage-card','shake-it');document.getElementById('h-retry-msg').textContent='Not quite — you have 1 more try!';}
+    if(hostConns[id])hostConns[id].send({type:'result',correct:false,retry:true,streak:p.streak,score:p.score});
+    return false;
+  }
+  answersThisQ[id]=val; p.wrong++; p.answered++; if(!shield)p.streak=0; sfx.wrong();
+  if(!missedQuestions.includes(q))missedQuestions.push(q);
+  if(gameMode!=='live'){animateCard('host-stage-card','wrong-flash');document.getElementById('h-retry-msg').textContent='';}
+  if(hostConns[id])hostConns[id].send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score});
+  updateAnswerRing();renderLeaderboard();
+  if(q.type==='short')document.getElementById('h-short-results').innerHTML=Object.values(answersThisQ).map(v=>`<span class="player-chip short-chip">${v}</span>`).join('');
+  return true;
 }
+
+function revealLearningTime(){
+  clearInterval(qTimer);phase='reveal';stopBGM();
+  const q=activeDeck[currentQ],vals=Object.values(answersThisQ),total=vals.length||1;
+  if(q.type==='mc'||q.type==='tf'){
+    q.options.forEach((_,i)=>{const el=document.getElementById('h-opt-'+i),bar=document.getElementById('h-bar-'+i),cnt=vals.filter(v=>parseInt(v)===i).length;if(bar)bar.style.width=Math.round((cnt/total)*100)+'%';if(el)el.classList.add(i===parseInt(q.answer)?'correct':'dimmed');});
+  }else if(q.type==='scramble'){
+    document.getElementById('h-scramble-slots').innerHTML=String(q.answer).toLowerCase().split('').map(ch=>`<span class="scramble-slot filled" style="background:var(--emerald);color:#052e16;">${ch}</span>`).join('');
+    document.getElementById('h-scramble-tiles').innerHTML='';
+  }
+  burstConfetti(48);broadcast({type:'reveal'});
+}
+
+function renderLeaderboard(){
+  const sorted=Object.values(players).sort((a,b)=>b.score-a.score),maxS=Math.max(sorted[0]?.score||0,1000);
+  document.getElementById('h-leaderboard').innerHTML=sorted.slice(0,8).map((p,i)=>`<div class="lb-row ${i===0?'top1':''}"><div class="lb-row-top"><span class="lb-name"><span style="width:20px;height:20px;display:inline-block;">${AVATARS[p.avatar]?.svg||''}</span>#${i+1} ${p.name}${pacingMode==='independent'?`<span class="q-progress-mini">Q${p.answered||0}</span>`:''}</span><span style="color:var(--gold);">${p.score}</span></div><div class="lb-track"><div class="lb-bar" style="width:${Math.max(4,Math.round((p.score/maxS)*100))}%"></div></div></div>`).join('');
+}
+
+function endGame(){
+  clearInterval(qTimer);clearInterval(botSprintTimer);phase='ended';stopBGM();sfx.win();burstConfetti(150);
+  const sorted=Object.values(players).sort((a,b)=>b.score-a.score);
+  localStorage.setItem('boltquiz_last_results',JSON.stringify(sorted));
+  document.getElementById('replay-missed-btn').style.display=missedQuestions.length?'inline-flex':'none';
+  renderResults(sorted);showScreen('results');
+  sorted.forEach((p,idx)=>{
+    if(hostConns[p.id]) hostConns[p.id].send({type:'ended',rank:idx+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});
+  });
+}
+function replayMissed(){if(!missedQuestions.length)return;activeDeck=[...missedQuestions];missedQuestions=[];pacingMode='wait';currentQ=-1;nextQuestion();}
+function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]');if(!saved.length)return alert('No saved scores yet!');renderResults(saved);showScreen('results');}
+function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
+function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
+
+// === STUDENT CONTROLLER ===
+document.getElementById('avatar-picker').innerHTML=AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.7rem;font-weight:800;">${a.name}</div></div>`).join('');
+function selectAvatar(i,el){myAvatar=i;document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');}
+function prefillSavedStudent(){
+  const saved=JSON.parse(localStorage.getItem('boltquiz_student_profile')||'null');
+  if(!saved)return;
+  if(!document.getElementById('s-name').value && saved.name) document.getElementById('s-name').value=saved.name;
+  if(typeof saved.avatar==='number'){
+    myAvatar=saved.avatar;
+    const opts=document.querySelectorAll('.avatar-opt');
+    opts.forEach((o,i)=>o.classList.toggle('selected',i===myAvatar));
+  }
+}
+function joinAsStudent(){
+  initAudio();const code=document.getElementById('s-code').value.trim().toUpperCase();myName=document.getElementById('s-name').value.trim()||'Hero';
+  if(!code)return document.getElementById('s-join-msg').textContent='Enter the Room Code!';
+  localStorage.setItem('boltquiz_student_profile',JSON.stringify({name:myName,avatar:myAvatar,roomCode:code}));
+  document.getElementById('s-join-msg').textContent='Connecting...';
+  const sp=new Peer();
+  sp.on('open',()=>{
+    studentConn=sp.connect('BOLTQUIZ-'+code);
+    studentConn.on('open',()=>{
+      studentConn.send({type:'join',name:myName,avatar:myAvatar});
+      document.getElementById('s-profile').innerHTML=`<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
+      showScreen('student-play');
+    });
+    studentConn.on('data',handleStudentData);
+  });
+}
+
+let lastStudentQ=null, studentPacing='wait';
+function renderStudentControls(q){
+  const slots=document.getElementById('s-scramble-slots'),tiles=document.getElementById('s-scramble-tiles'),box=document.getElementById('s-controls');
+  slots.style.display='none';tiles.style.display='none';
+  const skipBtn=studentPacing==='independent'?`<button class="btn btn-ghost btn-sm" onclick="skipStudentQuestion()">Skip (0 pts)</button>`:'';
+  if(q.type==='scramble'){
+    slots.style.display='flex';tiles.style.display='flex';
+    studentScrambleWord=String(q.scrambled).toLowerCase().split('');studentScramblePicked=[];
+    renderScrambleUI(studentScrambleWord,studentScramblePicked,'s-scramble-slots','s-scramble-tiles','studentPickTile','studentUnpickTile');
+    box.innerHTML=`<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px;"><button class="btn btn-ghost btn-sm" onclick="clearStudentScramble()">Clear</button>${skipBtn}<button class="btn btn-gold btn-sm" onclick="submitStudentScramble()">Submit Word</button></div>`;
+  }else if(q.type==='short'){
+    box.innerHTML=`<input id="s-short-in" class="qa-font" placeholder="Type your answer..."/><div style="display:flex;gap:8px;justify-content:center;">${skipBtn}<button class="btn btn-gold" style="flex:1;" onclick="submitStudentAnswer(document.getElementById('s-short-in').value)">Send</button></div>`;
+  }else{
+    box.innerHTML=`<div class="options-grid">${q.options.map((o,i)=>`<button class="opt-btn opt-${i}" onclick="submitStudentAnswer(${i})"><span>${['▲','◆','●','■'][i]}</span><span class="opt-text">${o}</span></button>`).join('')}</div>`;
+  }
+}
+function handleStudentData(msg){
+  if(msg.type==='joined'){
+    document.getElementById('s-score-badge').textContent=(msg.score||0)+' pts';
+    if(msg.rejoined)document.getElementById('s-feedback').textContent='Welcome back! Score restored.';
+  }else if(msg.type==='question'){
+    lastStudentQ=msg.q; studentPacing=msg.pacing||'wait';
+    myDoubleArmed=false;myShieldArmed=false;document.getElementById('s-feedback').textContent='';
+    const lb=document.getElementById('s-loop-badge');
+    if(studentPacing==='independent'){
+      lb.style.display='inline-flex';
+      lb.textContent=`Loop ${msg.loop||1} • Q${msg.qPos||1}/${msg.qTotal||1}`;
+    }else lb.style.display='none';
+    document.getElementById('s-prompt').textContent=msg.q.text;
+    document.getElementById('s-double-btn').style.display=myPowerDouble?'inline-flex':'none';
+    document.getElementById('s-shield-btn').style.display=myPowerShield?'inline-flex':'none';
+    renderStudentControls(msg.q);
+  }else if(msg.type==='result'){
+    document.getElementById('s-score-badge').textContent=msg.score+' pts';
+    if(msg.skipped){
+      document.getElementById('s-feedback').style.color='var(--muted)';
+      document.getElementById('s-feedback').textContent='Skipped — next question coming up!';
+    }else if(msg.correct){
+      sfx.correct(msg.streak);animateCard('student-card','strike-pop');
+      document.getElementById('s-feedback').style.color='var(--emerald)';
+      document.getElementById('s-feedback').textContent=`STRIKE! Correct! Streak: ${msg.streak}`;
+      if(msg.streak>=2)myPowerShield=true;if(msg.streak>=3)myPowerDouble=true;
+    }else if(msg.retry){
+      sfx.wrong();animateCard('student-card','shake-it');
+      document.getElementById('s-feedback').style.color='var(--gold)';
+      document.getElementById('s-feedback').textContent='Not quite! Try 1 more time!';
+      if(lastStudentQ)renderStudentControls(lastStudentQ);
+    }else{
+      sfx.wrong();animateCard('student-card','wrong-flash');
+      document.getElementById('s-feedback').style.color='var(--coral)';
+      document.getElementById('s-feedback').textContent=msg.autoNext?'Next question coming up!':'Good try! Watch the Smartboard!';
+    }
+  }else if(msg.type==='reveal'){
+    document.getElementById('s-controls').innerHTML='';document.getElementById('s-scramble-slots').style.display='none';document.getElementById('s-scramble-tiles').style.display='none';
+    document.getElementById('s-prompt').textContent='Look at the Smartboard for Learning Time!';
+  }else if(msg.type==='ended'){
+    sfx.win();burstConfetti(80);
+    document.getElementById('s-scramble-slots').style.display='none';document.getElementById('s-scramble-tiles').style.display='none';document.getElementById('s-feedback').textContent='';
+    document.getElementById('s-prompt').textContent='Final Standing';
+    document.getElementById('s-controls').innerHTML=`<div class="standing-card"><div style="width:76px;height:76px;margin:0 auto 6px;">${AVATARS[msg.avatar||0].svg}</div><div class="standing-rank">#${msg.rank}</div><div style="font-size:1.1rem;font-weight:800;margin-bottom:8px;">out of ${msg.total} heroes</div><div style="font-size:1.5rem;font-weight:900;color:var(--cyan);margin-bottom:8px;">${msg.score} pts</div><div style="display:flex;justify-content:center;gap:16px;font-weight:800;"><span style="color:var(--emerald);">Correct: ${msg.correct}</span><span style="color:var(--coral);">Wrong: ${msg.wrong}</span></div></div>`;
+  }
+}
+function activateStudentDouble(){myDoubleArmed=true;myPowerDouble=false;flashLightning();document.getElementById('s-double-btn').style.display='none';}
+function activateStudentShield(){myShieldArmed=true;myPowerShield=false;sfx.freeze();document.getElementById('s-shield-btn').style.display='none';}
+function submitStudentAnswer(val){if(!studentConn)return;studentConn.send({type:'answer',value:val,doublePts:myDoubleArmed,shield:myShieldArmed});document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Answer locked in!</p>';}
+function skipStudentQuestion(){if(!studentConn)return;studentConn.send({type:'skip'});document.getElementById('s-controls').innerHTML='<p style="color:var(--muted);font-weight:900;font-size:1.05rem;">Skipping...</p>';}
+
+// === TEACHER REMOTE ===
+function connectRemote(){const code=document.getElementById('r-code').value.trim().toUpperCase();if(!code)return;document.getElementById('r-status').textContent='Connecting...';const rp=new Peer();rp.on('open',()=>{remoteConn=rp.connect('BOLTQUIZ-'+code);remoteConn.on('open',()=>{document.getElementById('r-status').textContent='Connected to '+code;document.getElementById('r-pad').style.display='flex';});});}
+function sendRemote(cmd){if(remoteConn)remoteConn.send({type:'remote-cmd',cmd});}
+
+// === SHORTCUTS & QR AUTO-ROUTE ===
+window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.code==='Space'&&document.getElementById('screen-host-game').classList.contains('active')){e.preventDefault();togglePause();}else if((e.key==='l'||e.key==='L')&&document.getElementById('screen-host-game').classList.contains('active')&&pacingMode==='wait')revealLearningTime();else if(e.key==='ArrowRight'&&document.getElementById('screen-host-game').classList.contains('active')&&pacingMode==='wait')nextQuestion();else if(e.key==='m'||e.key==='M')toggleAudio();});
+const params=new URLSearchParams(location.search);if(params.get('join')){document.getElementById('s-code').value=params.get('join').toUpperCase();showScreen('student-join');}if(params.get('remote')){document.getElementById('r-code').value=params.get('remote').toUpperCase();showScreen('remote-join');}
+</script>
+</body>
+</html>
