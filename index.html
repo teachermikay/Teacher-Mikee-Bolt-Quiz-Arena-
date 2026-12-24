@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
-<body class="home-mode">
+<body>
 <div class="arena-bg"></div>
 <div class="sparks" id="sparks-layer"></div>
 <svg class="bolt-side bolt-left" viewBox="0 0 100 600" fill="none">
@@ -42,9 +42,9 @@
       </div>
     </div>
     <div class="top-actions">
-      <button class="btn btn-ghost btn-sm teacher-only fx-toggle-btn" onclick="toggleLowFX()">FX: HIGH</button>
-      <button class="btn btn-ghost btn-sm teacher-only bgm-toggle-btn" onclick="toggleBGM()">BGM: ON</button>
-      <button class="btn btn-ghost btn-sm sfx-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
+      <button class="btn btn-ghost btn-sm teacher-only" id="fx-btn" onclick="toggleLowFX()">FX: HIGH</button>
+      <button class="btn btn-ghost btn-sm teacher-only" id="bgm-only-btn" onclick="toggleBGM()">BGM: ON</button>
+      <button class="btn btn-ghost btn-sm" id="sfx-btn" onclick="toggleAudio()">Sound: ON</button>
       <button class="btn btn-gold btn-sm teacher-only" onclick="showScreen('builder')">My Quiz</button>
       <button class="btn btn-ghost btn-sm teacher-only" onclick="showLastResults()">Scores</button>
       <button class="btn btn-ghost btn-sm" onclick="toggleFullscreen()">Full</button>
@@ -55,54 +55,18 @@
     <!-- HOME -->
     <section id="screen-home" class="screen active">
       <div class="hero">
-        <div class="hero-logo-stage">
-          <div class="hero-aura"></div>
-          <svg class="crest-ring" viewBox="0 0 180 180" fill="none">
-            <circle cx="90" cy="90" r="82" stroke="url(#ringGrad)" stroke-width="3.5" stroke-dasharray="22 14" stroke-linecap="round"/>
-            <defs>
-              <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#ffc400"/>
-                <stop offset="50%" stop-color="#00e5ff"/>
-                <stop offset="100%" stop-color="#ff4757"/>
-              </linearGradient>
-            </defs>
-          </svg>
-          <svg class="hero-crest" viewBox="0 0 160 160" fill="none">
-            <defs>
-              <linearGradient id="hBevel" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#fff9c4"/>
-                <stop offset="45%" stop-color="#ffc400"/>
-                <stop offset="100%" stop-color="#b45309"/>
-              </linearGradient>
-              <linearGradient id="hFire" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#ffe066"/>
-                <stop offset="45%" stop-color="#ff7b00"/>
-                <stop offset="100%" stop-color="#991b1b"/>
-              </linearGradient>
-              <linearGradient id="hIce" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#e0f7fa"/>
-                <stop offset="45%" stop-color="#00e5ff"/>
-                <stop offset="100%" stop-color="#073985"/>
-              </linearGradient>
-              <linearGradient id="boltCore" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#ffffff"/>
-                <stop offset="60%" stop-color="#fff3b0"/>
-                <stop offset="100%" stop-color="#ffb703"/>
-              </linearGradient>
-            </defs>
-            <path d="M80 14 L108 38 L142 24 L130 78 L80 148 L30 78 L18 24 L52 38 Z" fill="#090c20" opacity="0.72" transform="translate(0,5)"/>
-            <path d="M80 10 L108 34 L142 20 L130 74 L80 144 L30 74 L18 20 L52 34 Z" fill="#131c4a" stroke="url(#hBevel)" stroke-width="6.5" stroke-linejoin="round"/>
-            <path d="M80 19 L80 135 L36 74 L26 29 L55 41 Z" fill="url(#hFire)"/>
-            <path d="M80 19 L80 135 L124 74 L134 29 L105 41 Z" fill="url(#hIce)"/>
-            <path d="M80 19 L55 41 L26 29 L33 64 Q80 48 127 64 L134 29 L105 41 Z" fill="rgba(255,255,255,0.28)"/>
-            <path d="M80 23 L103 43 L129 33 L119 72 L80 128 L41 72 L31 33 L57 43 Z" stroke="rgba(255,255,255,0.45)" stroke-width="2" fill="none"/>
-            <path class="crest-bolt-core" d="M86 30 L52 84 H77 L68 124 L108 66 H82 Z" fill="url(#boltCore)" stroke="#2b1400" stroke-width="3.5" stroke-linejoin="round"/>
-          </svg>
-        </div>
-
+        <svg class="hero-crest" viewBox="0 0 140 140" fill="none">
+          <defs>
+            <linearGradient id="hFire" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe066"/><stop offset="100%" stop-color="#ff4757"/></linearGradient>
+            <linearGradient id="hIce" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0f7fa"/><stop offset="100%" stop-color="#0284c7"/></linearGradient>
+          </defs>
+          <path d="M70 12 L94 34 L122 22 L112 68 L70 128 L28 68 L18 22 L46 34 Z" fill="#131c4a" stroke="#ffc400" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M70 18 L70 122 L32 68 L24 30 L48 40 Z" fill="url(#hFire)" opacity="0.92"/>
+          <path d="M70 18 L70 122 L108 68 L116 30 L92 40 Z" fill="url(#hIce)" opacity="0.92"/>
+          <path d="M74 28 L48 74 H68 L62 108 L94 60 H72 Z" fill="#fff9c4" stroke="#2b1400" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
         <div class="title-forged">BOLTQUIZ <span class="title-blue">ARENA</span></div>
         <p class="tagline">Think Fast. Strike First. Claim the Crown!</p>
-
         <div class="mode-pills">
           <div class="mode-card mode-solo" onclick="openSettings('solo')">
             <svg class="mode-ico" viewBox="0 0 64 64" fill="none"><path d="M32 6L52 14v18c0 14-9 22-20 26C21 54 12 46 12 32V14l20-8z" fill="#ffe066" stroke="#fff" stroke-width="3"/><path d="M32 14v36" stroke="#b91c1c" stroke-width="4"/></svg>
@@ -117,23 +81,11 @@
             <div><h3>Live Class Arena</h3><p>QR Code • Wait or Independent</p></div>
           </div>
         </div>
-
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
           <button class="btn btn-sm" onclick="showScreen('student-join')">Join with Code</button>
           <button class="btn btn-violet btn-sm" onclick="showScreen('remote-join')">Teacher Remote</button>
           <button class="btn btn-emerald btn-sm" onclick="showScreen('builder')">Import Word / PPT / PDF / Excel</button>
         </div>
-
-        <!-- RELOCATED HEADER UTILITY DOCK -->
-        <div class="home-util-dock">
-          <button class="btn btn-ghost btn-sm fx-toggle-btn" onclick="toggleLowFX()">FX: HIGH</button>
-          <button class="btn btn-ghost btn-sm bgm-toggle-btn" onclick="toggleBGM()">BGM: ON</button>
-          <button class="btn btn-ghost btn-sm sfx-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
-          <button class="btn btn-gold btn-sm" onclick="showScreen('builder')">My Quiz</button>
-          <button class="btn btn-ghost btn-sm" onclick="showLastResults()">Scores</button>
-          <button class="btn btn-ghost btn-sm" onclick="toggleFullscreen()">Full</button>
-        </div>
-
         <div class="credit-pill">Created by Teacher Mikee • Zero Accounts • Elementary Safe</div>
       </div>
     </section>
@@ -359,7 +311,7 @@
     </section>
   </main>
 
-  <footer class="app-footer teacher-only">BoltQuiz Arena • Created by Teacher Mikee • Shortcuts: Space Pause | L Learn | Right Next | M Mute</footer>
+  <footer class="teacher-only">BoltQuiz Arena • Created by Teacher Mikee • Shortcuts: Space Pause | L Learn | Right Next | M Mute</footer>
 </div>
 
 <!-- UPGRADED GAME SETTINGS MODAL -->
@@ -445,7 +397,7 @@ const AVATARS = [
   { name:'StormKing', svg:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#1e1b4b" stroke="#ffc400" stroke-width="3.5"/><path d="M36 11L17 34h12l-2 19 20-25H34l2-17z" fill="#ffe066" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>` }
 ];
 
-// === AUDIO ENGINE (SEPARATE BGM & SFX TOGGLES, SYNCED LABELS) ===
+// === AUDIO ENGINE (SEPARATE BGM & SFX TOGGLES) ===
 let audioCtx=null, masterComp=null, soundOn=true, bgmOn=true, bgmTimer=null, bgmStep=0, currentBPM=108;
 function initAudio(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();masterComp=audioCtx.createDynamicsCompressor();masterComp.connect(audioCtx.destination);}if(audioCtx.state==='suspended')audioCtx.resume();}
 function playTone(f,d,t='triangle',v=0.14,dl=0){if(!soundOn||!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.setValueAtTime(f,audioCtx.currentTime+dl);g.gain.setValueAtTime(v,audioCtx.currentTime+dl);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dl+d);o.connect(g);g.connect(masterComp);o.start(audioCtx.currentTime+dl);o.stop(audioCtx.currentTime+dl+d);}
@@ -462,21 +414,9 @@ const sfx={
 };
 function startBGM(bpm=108){stopBGM();if(!soundOn||!bgmOn)return;initAudio();currentBPM=bpm;const b=[130.8,130.8,146.8,164.8,174.6,164.8,146.8,196],a=[523,659,784,659,587,698,880,784];bgmTimer=setInterval(()=>{if(!soundOn||!bgmOn||!audioCtx)return;const s=bgmStep%8;if(s%2===0)playKick(0.13);else playNoise(0.04,0.035,6500);playTone(b[s],0.14,'sawtooth',0.04);playTone(a[s],0.1,'triangle',0.032);bgmStep++;},(60/bpm/2)*1000);}
 function stopBGM(){if(bgmTimer)clearInterval(bgmTimer);bgmTimer=null;}
-function toggleAudio(){
-  soundOn=!soundOn;
-  document.querySelectorAll('.sfx-toggle-btn').forEach(b=>b.textContent=soundOn?'Sound: ON':'Sound: OFF');
-  if(soundOn&&bgmOn&&phase!=='reveal'&&phase!=='ended')startBGM(currentBPM);else stopBGM();
-}
-function toggleBGM(){
-  bgmOn=!bgmOn;
-  document.querySelectorAll('.bgm-toggle-btn').forEach(b=>b.textContent=bgmOn?'BGM: ON':'BGM: OFF');
-  if(bgmOn&&soundOn&&phase!=='reveal'&&phase!=='ended')startBGM(currentBPM);else stopBGM();
-}
-function toggleLowFX(){
-  document.body.classList.toggle('low-fx');
-  const txt=document.body.classList.contains('low-fx')?'FX: LOW':'FX: HIGH';
-  document.querySelectorAll('.fx-toggle-btn').forEach(b=>b.textContent=txt);
-}
+function toggleAudio(){soundOn=!soundOn;document.getElementById('sfx-btn').textContent=soundOn?'Sound: ON':'Sound: OFF';if(soundOn&&bgmOn&&phase!=='reveal'&&phase!=='ended')startBGM(currentBPM);else stopBGM();}
+function toggleBGM(){bgmOn=!bgmOn;document.getElementById('bgm-only-btn').textContent=bgmOn?'BGM: ON':'BGM: OFF';if(bgmOn&&soundOn&&phase!=='reveal'&&phase!=='ended')startBGM(currentBPM);else stopBGM();}
+function toggleLowFX(){document.body.classList.toggle('low-fx');document.getElementById('fx-btn').textContent=document.body.classList.contains('low-fx')?'FX: LOW':'FX: HIGH';}
 function toggleFullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.();}
 
 // === CONFETTI & LIGHTNING ===
@@ -508,7 +448,6 @@ function saveDeck(){localStorage.setItem('boltquiz_deck',JSON.stringify(deck));}
 function showScreen(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+id).classList.add('active');
-  document.body.classList.toggle('home-mode', id==='home');
   document.body.classList.toggle('student-mode', id==='student-join' || id==='student-play');
   if(id==='builder')renderDeck();
   if(id==='student-join')prefillSavedStudent();
@@ -891,7 +830,7 @@ function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz
 function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
 function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
 
-// === STUDENT CONTROLLER ===
+// === STUDENT CONTROLLER (AUTO-FILL REJOIN, LOWERCASE SCRAMBLE, SKIP, PERSONAL STANDING) ===
 document.getElementById('avatar-picker').innerHTML=AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.7rem;font-weight:800;">${a.name}</div></div>`).join('');
 function selectAvatar(i,el){myAvatar=i;document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');}
 function prefillSavedStudent(){
