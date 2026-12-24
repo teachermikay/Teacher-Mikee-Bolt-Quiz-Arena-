@@ -18,15 +18,17 @@
 <div class="arena-bg"></div>
 <div class="sparks" id="sparks-layer"></div>
 <svg class="bolt-side bolt-left" viewBox="0 0 100 600" fill="none">
-  <polyline points="50,0 22,130 58,150 18,300 54,320 12,470 48,490 25,600" stroke="#ffd166" stroke-width="4" stroke-linejoin="round"/>
-  <polyline points="50,0 22,130 58,150 18,300 54,320 12,470 48,490 25,600" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+  <polyline points="50,0 22,130 58,150 18,300 54,320 12,470 48,490 25,600" stroke="#ffd166" stroke-width="5" stroke-linejoin="round"/>
+  <polyline points="50,0 22,130 58,150 18,300 54,320 12,470 48,490 25,600" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
 </svg>
 <svg class="bolt-side bolt-right" viewBox="0 0 100 600" fill="none">
-  <polyline points="50,0 78,120 42,145 82,290 46,315 88,465 52,485 75,600" stroke="#00e5ff" stroke-width="4" stroke-linejoin="round"/>
-  <polyline points="50,0 78,120 42,145 82,290 46,315 88,465 52,485 75,600" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+  <polyline points="50,0 78,120 42,145 82,290 46,315 88,465 52,485 75,600" stroke="#00e5ff" stroke-width="5" stroke-linejoin="round"/>
+  <polyline points="50,0 78,120 42,145 82,290 46,315 88,465 52,485 75,600" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
 </svg>
 <canvas id="fx-canvas"></canvas>
 <div id="lightning-flash"></div>
+<div class="corner-mascot corner-mascot-left" id="mascot-left" aria-hidden="true"></div>
+<div class="corner-mascot corner-mascot-right" id="mascot-right" aria-hidden="true"></div>
 
 <div class="app">
   <header class="topbar">
@@ -118,13 +120,16 @@
           </div>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
-          <button class="btn btn-sm" onclick="showScreen('student-join')">Join with Code</button>
-          <button class="btn btn-violet btn-sm" onclick="showScreen('remote-join')">Teacher Remote</button>
-          <button class="btn btn-emerald btn-sm" onclick="showScreen('builder')">Import Word / PPT / PDF / Excel</button>
+        <div class="deck-preview-pill">
+          ⚡ Active Deck: <strong id="home-deck-count">5 Questions</strong>
         </div>
 
-        <!-- RELOCATED HEADER UTILITY DOCK -->
+        <div class="home-actions-row">
+          <button class="btn" onclick="showScreen('student-join')">Join with Code</button>
+          <button class="btn btn-violet" onclick="showScreen('remote-join')">Teacher Remote</button>
+          <button class="btn btn-emerald" onclick="showScreen('builder')">Import Word / PPT / PDF / Excel</button>
+        </div>
+
         <div class="home-util-dock">
           <button class="btn btn-ghost btn-sm fx-toggle-btn" onclick="toggleLowFX()">FX: HIGH</button>
           <button class="btn btn-ghost btn-sm bgm-toggle-btn" onclick="toggleBGM()">BGM: ON</button>
@@ -504,7 +509,7 @@ let studentConn=null, remoteConn=null, myAvatar=0, myName='Hero', myPowerDouble=
 let hostScrambleWord=[], hostScramblePicked=[], studentScrambleWord=[], studentScramblePicked=[];
 let botSprintTimer=null;
 
-function saveDeck(){localStorage.setItem('boltquiz_deck',JSON.stringify(deck));}
+function saveDeck(){localStorage.setItem('boltquiz_deck',JSON.stringify(deck));updateHomeDeckBadge();}
 function showScreen(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+id).classList.add('active');
@@ -513,7 +518,7 @@ function showScreen(id){
   if(id==='builder')renderDeck();
   if(id==='student-join')prefillSavedStudent();
 }
-function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);stopBGM();phase='lobby';showScreen('home');}
+function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
 function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m.classList.remove('open'));}
 
 function formatMMSS(sec){const s=Math.max(0,sec);const m=Math.floor(s/60);const r=s%60;return `${m}:${String(r).padStart(2,'0')}`;}
@@ -995,6 +1000,35 @@ function sendRemote(cmd){if(remoteConn)remoteConn.send({type:'remote-cmd',cmd});
 // === SHORTCUTS & QR AUTO-ROUTE ===
 window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.code==='Space'&&document.getElementById('screen-host-game').classList.contains('active')){e.preventDefault();togglePause();}else if((e.key==='l'||e.key==='L')&&document.getElementById('screen-host-game').classList.contains('active')&&pacingMode==='wait')revealLearningTime();else if(e.key==='ArrowRight'&&document.getElementById('screen-host-game').classList.contains('active')&&pacingMode==='wait')nextQuestion();else if(e.key==='m'||e.key==='M')toggleAudio();});
 const params=new URLSearchParams(location.search);if(params.get('join')){document.getElementById('s-code').value=params.get('join').toUpperCase();showScreen('student-join');}if(params.get('remote')){document.getElementById('r-code').value=params.get('remote').toUpperCase();showScreen('remote-join');}
+
+// === HOME ENHANCEMENTS: MASCOTS, DECK COUNT, HOVER BLIP & AMBIENT ZAP ===
+function updateHomeDeckBadge() {
+  const el = document.getElementById('home-deck-count');
+  if (el) el.textContent = `${deck.length} ${deck.length === 1 ? 'Question' : 'Questions'}`;
+}
+(function initHomeEnhancements() {
+  const mLeft = document.getElementById('mascot-left');
+  const mRight = document.getElementById('mascot-right');
+  if (mLeft && AVATARS[5]) mLeft.innerHTML = AVATARS[5].svg;
+  if (mRight && AVATARS[0]) mRight.innerHTML = AVATARS[0].svg;
+  updateHomeDeckBadge();
+
+  document.querySelectorAll('.mode-card').forEach(card => {
+    card.addEventListener('mouseenter', () => {
+      if (soundOn && audioCtx && audioCtx.state === 'running') {
+        playTone(660, 0.045, 'triangle', 0.045);
+      }
+    });
+  });
+
+  setInterval(() => {
+    if (!document.body.classList.contains('home-mode') || document.body.classList.contains('low-fx')) return;
+    const flash = document.getElementById('lightning-flash');
+    if (!flash) return;
+    flash.style.opacity = '0.16';
+    setTimeout(() => { flash.style.opacity = ''; }, 90);
+  }, 7000);
+})();
 </script>
 </body>
 </html>
