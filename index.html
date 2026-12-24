@@ -247,6 +247,7 @@
             </div>
           </div>
           <div class="timer-track"><div class="timer-fill" id="h-timer-bar"></div></div>
+          <div class="q-dots-strip" id="h-q-dots"></div>
 
           <div class="powerup-bar" id="solo-powerups" style="display:none;">
             <button class="btn btn-gold btn-sm" onclick="activateSoloDouble()">2x Lightning Strike</button>
@@ -254,11 +255,15 @@
           </div>
 
           <div class="q-body">
-            <div class="q-prompt-row">
-              <div class="q-text" id="h-q-text"></div>
-              <button class="btn btn-sm btn-ghost" id="h-read-btn" onclick="speakQuestion()">Read</button>
+            <div class="q-stage-box">
+              <div class="q-prompt-row">
+                <div class="q-text" id="h-q-text"></div>
+                <button class="btn btn-sm btn-ghost" id="h-read-btn" onclick="speakQuestion()">Read</button>
+              </div>
+              <img id="h-q-img" class="q-img" style="display:none;" />
+              <div id="h-retry-msg" style="text-align:center;color:var(--gold);font-weight:900;font-size:1.15rem;min-height:22px;"></div>
             </div>
-            <img id="h-q-img" class="q-img" style="display:none;" />
+
             <div id="h-scramble-area" style="display:none;text-align:center;">
               <div class="scramble-slots" id="h-scramble-slots"></div>
               <div class="scramble-tiles" id="h-scramble-tiles"></div>
@@ -269,26 +274,45 @@
             </div>
             <div class="options-grid" id="h-options"></div>
             <div id="h-short-results" style="display:none;text-align:center;"></div>
-            <div id="h-retry-msg" style="text-align:center;color:var(--gold);font-weight:900;font-size:1.1rem;min-height:24px;"></div>
           </div>
         </div>
 
         <aside class="card lb-sidebar">
-          <h3>Live Rankings</h3>
-          <div class="lb-bars" id="h-leaderboard"></div>
-          <div class="rejoin-mini-card" id="rejoin-mini-card" style="display:none;" onclick="openRejoinModal()">
-            <div class="qr-mini" id="qr-rejoin-mini"></div>
-            <div class="rejoin-mini-meta">
-              <span>REJOIN QR</span>
-              <strong id="rejoin-code-mini">----</strong>
-              <small>Tap to enlarge</small>
+          <div id="lb-standard-wrap" style="display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;">
+            <h3>Live Rankings</h3>
+            <div class="lb-bars" id="h-leaderboard"></div>
+            <div class="rejoin-mini-card" id="rejoin-mini-card" style="display:none;" onclick="openRejoinModal()">
+              <div class="qr-mini" id="qr-rejoin-mini"></div>
+              <div class="rejoin-mini-meta">
+                <span>REJOIN QR</span>
+                <strong id="rejoin-code-mini">----</strong>
+                <small>Tap to enlarge</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="solo-hero-hud" id="solo-hero-hud">
+            <div class="solo-hero-avatar" id="solo-hud-avatar"></div>
+            <div>
+              <div class="solo-score-big" id="solo-hud-score">0</div>
+              <div class="solo-score-label">Total Points</div>
+            </div>
+            <div class="solo-streak-pill" id="solo-hud-streak">🔥 0x Streak</div>
+            <div class="solo-acc-box">
+              <div class="solo-acc-stats">
+                <span style="color:var(--emerald);" id="solo-hud-correct">✓ 0 Correct</span>
+                <span style="color:var(--coral);" id="solo-hud-wrong">✕ 0 Wrong</span>
+              </div>
+              <div class="solo-acc-track">
+                <div class="solo-acc-fill" id="solo-hud-acc-fill"></div>
+              </div>
             </div>
           </div>
         </aside>
       </div>
     </section>
 
-    <!-- FINAL RESULTS (TEACHER / SMARTBOARD) -->
+    <!-- FINAL RESULTS -->
     <section id="screen-results" class="screen">
       <div class="card results-layout">
         <div class="title-forged" style="font-size:clamp(2rem,4.6vh,3.4rem);">ARENA CHAMPIONS</div>
@@ -367,7 +391,7 @@
   <footer class="app-footer teacher-only">BoltQuiz Arena • Created by Teacher Mikee • Shortcuts: Space Pause | L Learn | Right Next | M Mute</footer>
 </div>
 
-<!-- UPGRADED GAME SETTINGS MODAL -->
+<!-- GAME SETTINGS MODAL -->
 <div class="modal-backdrop" id="modal-settings">
   <div class="card modal-box">
     <div class="settings-hero-badge" id="set-badge">ARENA CONFIG</div>
@@ -450,7 +474,7 @@ const AVATARS = [
   { name:'StormKing', svg:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#1e1b4b" stroke="#ffc400" stroke-width="3.5"/><path d="M36 11L17 34h12l-2 19 20-25H34l2-17z" fill="#ffe066" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>` }
 ];
 
-// === AUDIO ENGINE (SEPARATE BGM & SFX TOGGLES, SYNCED LABELS) ===
+// === AUDIO ENGINE ===
 let audioCtx=null, masterComp=null, soundOn=true, bgmOn=true, bgmTimer=null, bgmStep=0, currentBPM=108;
 function initAudio(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();masterComp=audioCtx.createDynamicsCompressor();masterComp.connect(audioCtx.destination);}if(audioCtx.state==='suspended')audioCtx.resume();}
 function playTone(f,d,t='triangle',v=0.14,dl=0){if(!soundOn||!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.setValueAtTime(f,audioCtx.currentTime+dl);g.gain.setValueAtTime(v,audioCtx.currentTime+dl);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dl+d);o.connect(g);g.connect(masterComp);o.start(audioCtx.currentTime+dl);o.stop(audioCtx.currentTime+dl+d);}
@@ -501,7 +525,7 @@ const DEFAULT_DECK = [
   { type:'short', text:'Type one English word for your favorite fruit!', options:[], answer:'', time:25, img:'' }
 ];
 let deck = JSON.parse(localStorage.getItem('boltquiz_deck')||'null') || JSON.parse(JSON.stringify(DEFAULT_DECK));
-let activeDeck=deck, missedQuestions=[];
+let activeDeck=deck, missedQuestions=[], qOutcomes=[];
 let gameMode='live', pendingMode='live', pacingMode='wait', selectedTime=20, selectedTotalMin=5, selectedTeams=2, powerupsOn=true, retryOn=true, autoRevealOn=true;
 let peer=null, roomCode='', hostConns={}, players={}, currentQ=-1, qTimer=null, timeLeft=20, maxTime=20, paused=false, phase='lobby', answersThisQ={}, triesThisQ={};
 let soloDoubleArmed=false, soloShieldArmed=false, teamTurnIdx=0, teamList=[];
@@ -523,6 +547,40 @@ function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m
 
 function formatMMSS(sec){const s=Math.max(0,sec);const m=Math.floor(s/60);const r=s%60;return `${m}:${String(r).padStart(2,'0')}`;}
 function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+// === PROGRESS DOTS ===
+function renderProgressDots(){
+  const strip=document.getElementById('h-q-dots');
+  if(!strip)return;
+  if(pacingMode==='independent'){strip.innerHTML='';return;}
+  strip.innerHTML=activeDeck.map((_,i)=>{
+    let cls='q-dot';
+    if(qOutcomes[i]==='correct') cls+=' done-correct';
+    else if(qOutcomes[i]==='wrong') cls+=' done-wrong';
+    else if(i===currentQ) cls+=' current';
+    return `<span class="${cls}"></span>`;
+  }).join('');
+}
+
+// === SOLO HERO HUD ===
+function updateSidebarMode(){
+  const isSolo=(gameMode==='solo');
+  document.getElementById('lb-standard-wrap').style.display=isSolo?'none':'flex';
+  document.getElementById('solo-hero-hud').style.display=isSolo?'flex':'none';
+  if(isSolo) updateSoloHUD();
+}
+function updateSoloHUD(){
+  const p=players.solo;
+  if(!p)return;
+  document.getElementById('solo-hud-avatar').innerHTML=AVATARS[p.avatar]?.svg||'';
+  document.getElementById('solo-hud-score').textContent=p.score;
+  document.getElementById('solo-hud-streak').textContent=`🔥 ${p.streak}x Streak`;
+  document.getElementById('solo-hud-correct').textContent=`✓ ${p.correct} Correct`;
+  document.getElementById('solo-hud-wrong').textContent=`✕ ${p.wrong} Wrong`;
+  const total=p.correct+p.wrong;
+  const pct=total?Math.round((p.correct/total)*100):0;
+  document.getElementById('solo-hud-acc-fill').style.width=pct+'%';
+}
 
 // === SETTINGS MODAL ===
 function openSettings(mode){
@@ -558,7 +616,7 @@ function launchSelectedMode(){
   powerupsOn=document.getElementById('set-powerups').checked;
   retryOn=document.getElementById('set-retry').checked;
   autoRevealOn=document.getElementById('set-autoreveal').checked;
-  closeModals(); activeDeck=deck; missedQuestions=[];
+  closeModals(); activeDeck=deck; missedQuestions=[]; qOutcomes=[];
   if(pendingMode==='solo') startSoloMode();
   else if(pendingMode==='team') startTeamBattle(selectedTeams);
   else startHostSession();
@@ -726,7 +784,7 @@ function publicQ(q){return{type:q.type,text:q.text,options:q.options,scrambled:q
 function startLiveQuiz(){
   if(!activeDeck.length)return alert('Add a question first!');
   if(pacingMode==='independent') startIndependentSprint();
-  else { currentQ=-1; nextQuestion(); }
+  else { currentQ=-1; qOutcomes=[]; nextQuestion(); }
 }
 
 function startIndependentSprint(){
@@ -743,8 +801,11 @@ function startIndependentSprint(){
   document.getElementById('h-scramble-area').style.display='none';
   document.getElementById('h-short-results').style.display='none';
   document.getElementById('h-options').innerHTML='';
+  document.getElementById('h-options').style.display='none';
   document.getElementById('h-retry-msg').textContent='';
   document.getElementById('h-q-text').innerHTML='⚡ Independent Sprint Active!<br><span style="font-size:0.55em;color:var(--cyan);">Answer on your device — deck reshuffles when finished!</span>';
+  renderProgressDots();
+  updateSidebarMode();
   showScreen('host-game');
   Object.values(players).forEach(p=>{
     initIndependentStateForPlayer(p);
@@ -788,18 +849,23 @@ function nextQuestion(){
   document.getElementById('solo-powerups').style.display=(gameMode==='solo'&&powerupsOn)?'flex':'none';
   const imgEl=document.getElementById('h-q-img');if(q.img){imgEl.src=q.img;imgEl.style.display='block';}else imgEl.style.display='none';
   renderTeamStrip();
+  renderProgressDots();
+  updateSidebarMode();
 
   const optBox=document.getElementById('h-options'),srBox=document.getElementById('h-short-results'),scBox=document.getElementById('h-scramble-area');
   scBox.style.display='none';srBox.style.display='none';optBox.innerHTML='';
   const pq=publicQ(q);
   if(q.type==='scramble'){
+    optBox.style.display='none';
     scBox.style.display='block';
     hostScrambleWord=pq.scrambled.split('');hostScramblePicked=[];
     renderScrambleUI(hostScrambleWord,hostScramblePicked,'h-scramble-slots','h-scramble-tiles','hostPickTile','hostUnpickTile');
     document.getElementById('h-solo-scramble-in').style.display=(gameMode!=='live')?'flex':'none';
   }else if(q.type==='short'){
+    optBox.style.display='none';
     srBox.style.display='block';srBox.innerHTML='<p style="color:var(--muted);">Waiting for short responses...</p>';
   }else{
+    optBox.style.display='grid';
     optBox.innerHTML=q.options.map((o,i)=>`<button class="opt-btn opt-${i}" id="h-opt-${i}" onclick="onScreenAnswer(${i})"><span>${['▲','◆','●','■'][i]}</span><span class="opt-text">${o}</span><div class="bar-fill" id="h-bar-${i}" style="width:0%"></div></button>`).join('');
   }
   showScreen('host-game');renderLeaderboard();updateTimerUI();updateAnswerRing();
@@ -842,12 +908,13 @@ function recordAnswer(id,val,doublePts,shield){
 
   if(isCorrect){
     answersThisQ[id]=val; p.correct++; p.answered++; p.streak++;
+    if(gameMode!=='live') qOutcomes[currentQ]='correct';
     const bonus=Math.round(Math.min(timeLeft,maxTime-2)*15);
     p.score+=(1000+Math.max(0,bonus)+(p.streak>=3?200:0))*(doublePts?2:1);
     if(doublePts)flashLightning();else sfx.correct(p.streak);
     if(gameMode!=='live'){animateCard('host-stage-card','strike-pop');document.getElementById('h-retry-msg').textContent='';}
     if(hostConns[id])hostConns[id].send({type:'result',correct:true,retry:false,streak:p.streak,score:p.score});
-    updateAnswerRing();renderLeaderboard();return true;
+    updateAnswerRing();renderLeaderboard();renderProgressDots();if(gameMode==='solo')updateSoloHUD();return true;
   }
   if(retryOn && tries===1 && q.type!=='short'){
     sfx.wrong();
@@ -856,10 +923,11 @@ function recordAnswer(id,val,doublePts,shield){
     return false;
   }
   answersThisQ[id]=val; p.wrong++; p.answered++; if(!shield)p.streak=0; sfx.wrong();
+  if(gameMode!=='live') qOutcomes[currentQ]='wrong';
   if(!missedQuestions.includes(q))missedQuestions.push(q);
   if(gameMode!=='live'){animateCard('host-stage-card','wrong-flash');document.getElementById('h-retry-msg').textContent='';}
   if(hostConns[id])hostConns[id].send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score});
-  updateAnswerRing();renderLeaderboard();
+  updateAnswerRing();renderLeaderboard();renderProgressDots();if(gameMode==='solo')updateSoloHUD();
   if(q.type==='short')document.getElementById('h-short-results').innerHTML=Object.values(answersThisQ).map(v=>`<span class="player-chip short-chip">${v}</span>`).join('');
   return true;
 }
@@ -891,7 +959,7 @@ function endGame(){
     if(hostConns[p.id]) hostConns[p.id].send({type:'ended',rank:idx+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});
   });
 }
-function replayMissed(){if(!missedQuestions.length)return;activeDeck=[...missedQuestions];missedQuestions=[];pacingMode='wait';currentQ=-1;nextQuestion();}
+function replayMissed(){if(!missedQuestions.length)return;activeDeck=[...missedQuestions];missedQuestions=[];qOutcomes=[];pacingMode='wait';currentQ=-1;nextQuestion();}
 function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]');if(!saved.length)return alert('No saved scores yet!');renderResults(saved);showScreen('results');}
 function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
 function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
