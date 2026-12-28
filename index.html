@@ -158,8 +158,9 @@
         <div class="q-header">
           <h2>Quiz Builder & Smart Import</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-ghost" onclick="downloadSampleCSV()">Sample CSV</button>
             <button class="btn btn-sm btn-emerald" onclick="exportQuizJSON()">Export JSON</button>
-            <label class="btn btn-sm btn-gold" style="margin:0;">Import DOCX/PPTX/PDF/XLSX/CSV<input type="file" accept=".json,.csv,.xlsx,.xls,.docx,.pptx,.pdf" style="display:none;" onchange="importAnyQuizFile(event)" /></label>
+            <label class="btn btn-sm btn-gold" style="margin:0;">Import DOCX/PPTX/PDF/XLSX/CSV/JSON<input type="file" accept=".json,.csv,.xlsx,.xls,.docx,.pptx,.pdf" style="display:none;" onchange="importAnyQuizFile(event)" /></label>
             <button class="btn btn-sm btn-ghost" onclick="goHome()">Back</button>
           </div>
         </div>
@@ -385,10 +386,10 @@
   <footer class="app-footer teacher-only">BoltQuiz Arena • Created by Teacher Mikee • Shortcuts: Space Pause | L Learn | Right Next | M Mute</footer>
 </div>
 
-<!-- IMPORT PREVIEW MODAL -->
+<!-- EDITABLE IMPORT PREVIEW MODAL -->
 <div class="modal-backdrop" id="modal-import-preview">
-  <div class="card modal-box" style="max-width:560px;">
-    <h2 style="color:var(--gold);margin-bottom:6px;">Preview Imported Questions</h2>
+  <div class="card modal-box" style="max-width:640px;">
+    <h2 style="color:var(--gold);margin-bottom:6px;">Preview & Edit Imported Questions</h2>
     <p id="preview-summary" style="font-size:0.86rem;color:var(--cyan);margin-bottom:8px;"></p>
     <div class="import-preview-list" id="import-preview-list"></div>
     <div style="display:flex;gap:10px;margin-top:10px;">
@@ -465,14 +466,29 @@
 <script>
 // === PEERJS CONFIG (iPad / iPhone Safari WebRTC Fix) ===
 const PEER_CONFIG = {
+  debug: 0,
   config: {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:stun2.l.google.com:19302' }
+      { urls: 'stun:global.stun.twilio.com:3478' }
     ]
   }
 };
+
+// === SCREEN WAKE LOCK (Prevents Host Tab Sleeping) ===
+let wakeLock = null;
+async function requestHostWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && gameMode === 'live') requestHostWakeLock();
+});
 
 // === EMBERS ===
 (function(){const l=document.getElementById('sparks-layer');for(let i=0;i<26;i++){const s=document.createElement('div');s.className='spark'+(i%2===0?' ice':'');s.style.left=Math.random()*100+'vw';s.style.animationDuration=(5+Math.random()*7)+'s';s.style.animationDelay=(Math.random()*6)+'s';l.appendChild(s);}})();
@@ -550,6 +566,13 @@ function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m
 
 function formatMMSS(sec){const s=Math.max(0,sec);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
 function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function getCorrectAnswerLabel(q){
+  if(!q)return '';
+  if((q.type==='mc'||q.type==='tf')&&Array.isArray(q.options)&&q.options[parseInt(q.answer)]!==undefined){
+    return q.options[parseInt(q.answer)];
+  }
+  return q.answer ? String(q.answer) : '';
+}
 
 function renderProgressDots(){
   const strip=document.getElementById('h-q-dots');if(!strip)return;
@@ -629,27 +652,48 @@ function addQuestion(){const type=document.getElementById('b-type').value,text=d
 function resetDefaultDeck(){deck=JSON.parse(JSON.stringify(DEFAULT_DECK));saveDeck();renderDeck();}
 function renderDeck(){document.getElementById('deck-count').textContent=deck.length;document.getElementById('deck-list').innerHTML=deck.map((q,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(255,255,255,0.08);border-radius:12px;font-size:0.9rem;"><span class="qa-font"><b>Q${i+1}</b> [${q.type.toUpperCase()}] ${q.text}</span><button class="btn btn-sm btn-coral" onclick="deck.splice(${i},1);saveDeck();renderDeck()">X</button></div>`).join('');}
 function exportQuizJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(deck,null,2)],{type:'application/json'}));a.download='boltquiz-deck.json';a.click();}
+function downloadSampleCSV(){
+  const sample = [
+    ['Type','Question','Option A','Option B','Option C','Option D','Answer','Time'],
+    ['mc','Which planet is the Red Planet?','Venus','Mars','Jupiter','Mercury','B','20'],
+    ['tf','Penguins live at the North Pole.','True','False','','','False','15'],
+    ['scramble','Unscramble the word for lightning!','','','','','lightning','20'],
+    ['short','Type one English fruit name.','','','','','','25']
+  ];
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([sample.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')],{type:'text/csv'}));
+  a.download='boltquiz-sample-template.csv';
+  a.click();
+}
 
 function normalizeAnswerCell(val, options = []) {
-  const s = String(val ?? '').trim();
+  const s = String(val ?? '').trim().replace(/^[\(\[]|[\)\]\.\:]$/g, '').trim();
   if (!s) return 0;
 
-  const letterIdx = ['A', 'B', 'C', 'D'].indexOf(s.toUpperCase());
-  if (letterIdx >= 0 && (options.length === 0 || letterIdx < options.length)) return letterIdx;
+  const letterMatch = s.match(/^([A-D])(?:\b|[\.\)\:])/i);
+  if (letterMatch) {
+    const idx = ['A', 'B', 'C', 'D'].indexOf(letterMatch[1].toUpperCase());
+    if (options.length === 0 || idx < options.length) return idx;
+  }
 
-  if (/^\d+$/.test(s)) {
-    const n = parseInt(s, 10);
-    if (options.length && n >= 1 && n <= options.length) return n - 1;
-    return n;
+  if (/^[1-4]$/.test(s) && options.length >= parseInt(s, 10)) {
+    return parseInt(s, 10) - 1;
   }
 
   if (/^true$/i.test(s)) return 0;
   if (/^false$/i.test(s)) return 1;
 
-  const matchIdx = options.findIndex(o => String(o).trim().toLowerCase() === s.toLowerCase());
-  if (matchIdx >= 0) return matchIdx;
+  const lower = s.toLowerCase();
+  const exactIdx = options.findIndex(o => String(o).trim().toLowerCase() === lower);
+  if (exactIdx >= 0) return exactIdx;
+  const partialIdx = options.findIndex(o => String(o).trim().toLowerCase().includes(lower));
+  if (partialIdx >= 0) return partialIdx;
 
   return s;
+}
+
+function splitInlineOptions(line) {
+  return line.split(/\s+(?=(?:\*\s*)?[\(\[]?[A-D][\)\]\.\:]\s+)/i).map(p => p.trim()).filter(Boolean);
 }
 
 function parseTableRows(rows) {
@@ -658,7 +702,6 @@ function parseTableRows(rows) {
   const hasHeader = header.some(h => /question|prompt|text|answer|option|choice|type/.test(h));
 
   let qCol = -1, typeCol = -1, ansCol = -1, timeCol = -1, optCols = [];
-
   if (hasHeader) {
     header.forEach((h, i) => {
       if (qCol === -1 && /question|prompt|stem|quiz/.test(h)) qCol = i;
@@ -678,14 +721,14 @@ function parseTableRows(rows) {
 
     if (hasHeader && qCol >= 0) {
       text = String(r[qCol] ?? '').trim();
-      options = optCols.map(i => String(r[i] ?? '').trim()).filter(Boolean);
+      options = optCols.map(i => String(r[i] ?? '').trim()).filter(Boolean).slice(0, 4);
       ansRaw = ansCol >= 0 ? r[ansCol] : '';
       type = typeCol >= 0 ? String(r[typeCol] ?? '').trim().toLowerCase() : '';
       time = timeCol >= 0 ? parseInt(r[timeCol]) || 20 : 20;
     } else {
       type = String(r[0] ?? 'mc').trim().toLowerCase();
       text = String(r[1] ?? r[0] ?? '').trim();
-      options = [r[2], r[3], r[4], r[5]].map(x => String(x ?? '').trim()).filter(Boolean);
+      options = [r[2], r[3], r[4], r[5]].map(x => String(x ?? '').trim()).filter(Boolean).slice(0, 4);
       ansRaw = r[6] ?? '';
       time = parseInt(r[7]) || 20;
     }
@@ -695,7 +738,7 @@ function parseTableRows(rows) {
     if (!['mc', 'tf', 'scramble', 'short'].includes(type)) {
       if (options.length === 2 && options.every(o => /^(true|false)$/i.test(o))) type = 'tf';
       else if (options.length >= 2) type = 'mc';
-      else if (/unscramble|unjumble|scramble/i.test(text)) type = 'scramble';
+      else if (/unscramble|unjumble|scramble|jumbled/i.test(text)) type = 'scramble';
       else type = 'short';
     }
 
@@ -711,58 +754,128 @@ function parseTableRows(rows) {
 }
 
 function parseSmartQuizText(raw) {
-  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const keyMap = {};
+  let body = raw;
+  const keySectionMatch = raw.match(/(?:^|\n)\s*(?:answer\s*key|answers|key)\s*[:\-]?\s*\n([\s\S]+)$/i);
+  if (keySectionMatch) {
+    body = raw.slice(0, keySectionMatch.index);
+    const keyLines = keySectionMatch[1].matchAll(/(\d+)\s*[\.\)\:\-]\s*([A-D]|[1-4]|true|false|[a-zA-Z0-9]+)/gi);
+    for (const m of keyLines) {
+      keyMap[parseInt(m[1], 10)] = m[2].trim();
+    }
+  }
+
+  const rawLines = body.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const lines = [];
+  for (const rl of rawLines) {
+    if (/[\(\[]?A[\)\]\.\:]\s+.+[\(\[]?B[\)\]\.\:]\s+/i.test(rl)) {
+      splitInlineOptions(rl).forEach(part => lines.push(part));
+    } else {
+      lines.push(rl);
+    }
+  }
+
   const out = [];
   let cur = null;
 
   const flush = () => {
     if (!cur || !cur.text) { cur = null; return; }
-    if (cur.options.length === 2 && cur.options.every(o => /^(true|false)$/i.test(o))) {
-      cur.type = 'tf';
-    } else if (cur.options.length === 0) {
-      cur.type = /unscramble|unjumble|scramble/i.test(cur.text) ? 'scramble' : 'short';
+
+    if (cur.qNum && keyMap[cur.qNum] && (cur.answer === null || cur.answer === undefined || cur.answer === '')) {
+      cur.answer = keyMap[cur.qNum];
     }
+
+    const hasTF = cur.options.length === 2 && cur.options.every(o => /^(true|false)$/i.test(o));
+    const looksScramble = /unscramble|unjumble|scramble|rearrange\s+the\s+letters|jumbled/i.test(cur.text);
+
+    if (hasTF) {
+      cur.type = 'tf';
+      cur.answer = normalizeAnswerCell(cur.answer, cur.options);
+    } else if (cur.options.length >= 2) {
+      cur.type = 'mc';
+      cur.options = cur.options.slice(0, 4);
+      cur.answer = normalizeAnswerCell(cur.answer, cur.options);
+    } else if (looksScramble) {
+      cur.type = 'scramble';
+      cur.answer = String(cur.answer || '').trim().toLowerCase();
+    } else {
+      cur.type = 'short';
+      cur.answer = String(cur.answer || '').trim();
+    }
+
     out.push(cur);
     cur = null;
   };
 
   for (const line of lines) {
-    if (/^(Q\d+|Question\s*\d+|\d+[\.\)\:])\s+/i.test(line)) {
+    const qMatch = line.match(/^(?:Q(?:uestion)?\s*)?(\d+)[\.\)\:]\s+(.+)/i);
+    if (qMatch) {
       flush();
-      cur = {
-        type: 'mc',
-        text: line.replace(/^(Q\d+|Question\s*\d+|\d+[\.\)\:])\s+/i, '').trim(),
-        options: [],
-        answer: 0,
-        time: 20,
-        img: ''
-      };
-      const inlineAns = cur.text.match(/[\(\[](?:answer|ans|correct)\s*[:\-]?\s*([^\)\]]+)[\)\]]\s*$/i);
-      if (inlineAns) {
-        cur.text = cur.text.replace(inlineAns[0], '').trim();
-        cur.answer = inlineAns[1].trim();
+      let qText = qMatch[2].trim();
+      let inlineAns = null;
+      const ansInQ = qText.match(/[\(\[](?:answer|ans|correct|key)\s*[:\-]?\s*([^\)\]]+)[\)\]]\s*$/i);
+      if (ansInQ) {
+        qText = qText.replace(ansInQ[0], '').trim();
+        inlineAns = ansInQ[1].trim();
       }
+      cur = { qNum: parseInt(qMatch[1], 10), type: 'mc', text: qText, options: [], answer: inlineAns, time: 20, img: '' };
     } else if (/^(\*?\s*)?[\(\[]?[A-D][\)\]\.\:]\s+/i.test(line) && cur) {
-      const isMarkedCorrect = /^\*/.test(line) || /\(correct\)|\*\s*$/i.test(line);
+      const isMarked = /^\*/.test(line) || /\(correct\)|\(ans\)|\*\s*$/i.test(line);
       const clean = line
         .replace(/^\*\s*/, '')
         .replace(/^[\(\[]?[A-D][\)\]\.\:]\s+/i, '')
-        .replace(/\s*\(correct\)\s*$/i, '')
+        .replace(/\s*\((?:correct|ans)\)\s*$/i, '')
         .replace(/\s*\*$/, '')
         .trim();
-      if (isMarkedCorrect) cur.answer = cur.options.length;
+      if (isMarked) cur.answer = cur.options.length;
       cur.options.push(clean);
-    } else if (/^(Answer|Ans|Correct|Key)\s*[:\-]\s*/i.test(line) && cur) {
-      const a = line.replace(/^(Answer|Ans|Correct|Key)\s*[:\-]\s*/i, '').trim();
-      cur.answer = normalizeAnswerCell(a, cur.options);
+    } else if (/^(Answer|Ans|Correct|Key|Solution)\s*[:\-]\s*/i.test(line) && cur) {
+      cur.answer = line.replace(/^(Answer|Ans|Correct|Key|Solution)\s*[:\-]\s*/i, '').trim();
     } else if (cur && cur.options.length === 0) {
       cur.text += ' ' + line;
     } else if (!cur) {
-      cur = { type: 'mc', text: line, options: [], answer: 0, time: 20, img: '' };
+      cur = { qNum: out.length + 1, type: 'mc', text: line, options: [], answer: null, time: 20, img: '' };
     }
   }
   flush();
   return out;
+}
+
+function renderImportPreviewList() {
+  const mc = pendingImport.filter(q => q.type === 'mc').length;
+  const tf = pendingImport.filter(q => q.type === 'tf').length;
+  const sc = pendingImport.filter(q => q.type === 'scramble').length;
+  const sh = pendingImport.filter(q => q.type === 'short').length;
+  document.getElementById('preview-summary').textContent =
+    `Found ${pendingImport.length} questions (${mc} MC, ${tf} TF, ${sc} Scramble, ${sh} Short). Adjust Type or Answer if needed:`;
+
+  document.getElementById('import-preview-list').innerHTML = pendingImport.map((q, i) => `
+    <div class="import-preview-item" style="flex-direction:column;gap:6px;">
+      <div style="display:flex;align-items:flex-start;gap:8px;width:100%;">
+        <input type="checkbox" checked data-idx="${i}" style="width:auto;margin-top:4px;"/>
+        <div style="flex:1;">
+          <b>Q${i + 1}:</b> ${q.text}<br>
+          <small style="color:var(--muted);">
+            ${q.options.length ? q.options.map((o, idx) => idx === parseInt(q.answer) ? `✅ ${['A','B','C','D'][idx]||idx+1}. ${o}` : `${['A','B','C','D'][idx]||idx+1}. ${o}`).join(' | ') : 'Answer: ' + (q.answer || '(Poll)')}
+          </small>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;width:100%;padding-left:24px;">
+        <select onchange="pendingImport[${i}].type=this.value;renderImportPreviewList();" style="margin:0;padding:4px 8px;font-size:0.8rem;width:auto;">
+          <option value="mc" ${q.type==='mc'?'selected':''}>MC</option>
+          <option value="tf" ${q.type==='tf'?'selected':''}>TF</option>
+          <option value="scramble" ${q.type==='scramble'?'selected':''}>Scramble</option>
+          <option value="short" ${q.type==='short'?'selected':''}>Short</option>
+        </select>
+        ${(q.type==='mc'||q.type==='tf')
+          ? `<select onchange="pendingImport[${i}].answer=parseInt(this.value);renderImportPreviewList();" style="margin:0;padding:4px 8px;font-size:0.8rem;width:auto;">
+              ${(q.options.length ? q.options : (q.type==='tf'?['True','False']:['A','B','C','D'])).map((o, idx) => `<option value="${idx}" ${parseInt(q.answer)===idx?'selected':''}>Ans: ${['A','B','C','D'][idx]||idx+1}</option>`).join('')}
+            </select>`
+          : `<input value="${String(q.answer||'').replace(/"/g,'&quot;')}" onchange="pendingImport[${i}].answer=this.value.trim();" placeholder="Correct answer..." style="margin:0;padding:4px 8px;font-size:0.8rem;flex:1;"/>`
+        }
+      </div>
+    </div>
+  `).join('');
 }
 
 async function importAnyQuizFile(e) {
@@ -813,25 +926,7 @@ async function importAnyQuizFile(e) {
 
     if (!imp.length) throw new Error('No questions detected');
     pendingImport = imp;
-
-    const mc = imp.filter(q => q.type === 'mc').length;
-    const tf = imp.filter(q => q.type === 'tf').length;
-    const sc = imp.filter(q => q.type === 'scramble').length;
-    const sh = imp.filter(q => q.type === 'short').length;
-
-    document.getElementById('preview-summary').textContent =
-      `Found ${imp.length} questions from ${file.name} (${mc} MC, ${tf} TF, ${sc} Scramble, ${sh} Short). Uncheck any you want to skip.`;
-    document.getElementById('import-preview-list').innerHTML = imp.map((q, i) => `
-      <label class="import-preview-item">
-        <input type="checkbox" checked data-idx="${i}"/>
-        <div>
-          <b>Q${i + 1} [${q.type.toUpperCase()}]</b> ${q.text}<br>
-          <small style="color:var(--muted);">
-            ${q.options.length ? q.options.map((o, idx) => idx === q.answer ? `✅ ${o}` : o).join(' | ') : 'Answer: ' + (q.answer || 'Poll')}
-          </small>
-        </div>
-      </label>
-    `).join('');
+    renderImportPreviewList();
     document.getElementById('modal-import-preview').classList.add('open');
     status.textContent = `Ready to import ${imp.length} questions from ${file.name}.`;
   } catch (err) {
@@ -895,6 +990,7 @@ function renderAllQRCodes() {
 function startHostSession() {
   initAudio();
   startBGM(108);
+  requestHostWakeLock();
   gameMode = 'live';
   roomCode = genCode();
   players = {};
@@ -969,14 +1065,20 @@ function handleHostMessage(conn,msg){
 
 function recordIndependentAnswer(conn,id,val,doublePts,shield,isSkip){
   const p=players[id];if(!p)return;const q=activeDeck[p.curQIdx??0];if(!q)return;
-  if(isSkip){p.indPos++;p.answered++;p.streak=0;conn.send({type:'result',correct:false,retry:false,skipped:true,streak:0,score:p.score,autoNext:true});renderLeaderboard();setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},650);return;}
+  if(isSkip){p.indPos++;p.answered++;p.streak=0;conn.send({type:'result',correct:false,retry:false,skipped:true,streak:0,score:p.score,earned:0,correctAnswer:getCorrectAnswerLabel(q),autoNext:true});renderLeaderboard();setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},750);return;}
   p.indTries=(p.indTries||0)+1;
   const isCorrect=(q.type==='short'||q.type==='scramble')?(!q.answer||String(val).trim().toLowerCase()===String(q.answer).trim().toLowerCase()):(parseInt(val)===parseInt(q.answer));
-  if(isCorrect){p.correct++;p.answered++;p.streak++;p.score+=(1000+(p.streak>=3?200:0))*(doublePts?2:1);p.indPos++;conn.send({type:'result',correct:true,retry:false,streak:p.streak,score:p.score,autoNext:true});renderLeaderboard();setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},750);return;}
-  if(retryOn&&p.indTries===1&&q.type!=='short'){conn.send({type:'result',correct:false,retry:true,streak:p.streak,score:p.score,autoNext:false});return;}
+  if(isCorrect){
+    p.correct++;p.answered++;p.streak++;
+    const earnedPts=(1000+(p.streak>=3?200:0))*(doublePts?2:1);
+    p.score+=earnedPts;p.indPos++;
+    conn.send({type:'result',correct:true,retry:false,streak:p.streak,score:p.score,earned:earnedPts,autoNext:true});
+    renderLeaderboard();setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},850);return;
+  }
+  if(retryOn&&p.indTries===1&&q.type!=='short'){conn.send({type:'result',correct:false,retry:true,streak:p.streak,score:p.score,earned:0,autoNext:false});return;}
   p.wrong++;p.answered++;if(!shield)p.streak=0;if(!missedQuestions.includes(q))missedQuestions.push(q);p.indPos++;
-  conn.send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score,autoNext:true});renderLeaderboard();
-  setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},850);
+  conn.send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,correctAnswer:getCorrectAnswerLabel(q),autoNext:true});
+  renderLeaderboard();setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},1050);
 }
 
 function kickPlayer(id){delete players[id];if(hostConns[id]){hostConns[id].close();delete hostConns[id];}renderLobbyPlayers();}
@@ -1044,9 +1146,11 @@ function recordAnswer(id,val,doublePts,shield){
 
   if(isCorrect){
     answersThisQ[id]=val;p.correct++;p.answered++;p.streak++;if(gameMode!=='live')qOutcomes[currentQ]='correct';
-    const bonus=Math.round(Math.min(timeLeft,maxTime-2)*15);p.score+=(1000+Math.max(0,bonus)+(p.streak>=3?200:0))*(doublePts?2:1);
+    const bonus=Math.round(Math.min(timeLeft,maxTime-2)*15);
+    const earnedPts=(1000+Math.max(0,bonus)+(p.streak>=3?200:0))*(doublePts?2:1);
+    p.score+=earnedPts;
     if(gameMode==='live'){
-      pendingResults[id]={type:'result',correct:true,retry:false,streak:p.streak,score:p.score};
+      pendingResults[id]={type:'result',correct:true,retry:false,streak:p.streak,score:p.score,earned:earnedPts};
       if(hostConns[id])hostConns[id].send({type:'locked'});
     }else{
       if(doublePts)flashLightning();else sfx.correct(p.streak);
@@ -1060,7 +1164,7 @@ function recordAnswer(id,val,doublePts,shield){
   answersThisQ[id]=val;p.wrong++;p.answered++;if(!shield)p.streak=0;if(gameMode!=='live')qOutcomes[currentQ]='wrong';
   if(!missedQuestions.includes(q))missedQuestions.push(q);
   if(gameMode==='live'){
-    pendingResults[id]={type:'result',correct:false,retry:false,streak:p.streak,score:p.score};
+    pendingResults[id]={type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,correctAnswer:getCorrectAnswerLabel(q)};
     if(hostConns[id])hostConns[id].send({type:'locked'});
   }else{
     sfx.wrong();animateCard('host-stage-card','wrong-flash');document.getElementById('h-retry-msg').textContent='';
@@ -1076,8 +1180,9 @@ function revealLearningTime(){
   else if(q.type==='scramble'){document.getElementById('h-scramble-slots').innerHTML=String(q.answer).toLowerCase().split('').map(ch=>`<span class="scramble-slot filled" style="background:var(--emerald);color:#052e16;">${ch}</span>`).join('');document.getElementById('h-scramble-tiles').innerHTML='';}
   burstConfetti(48);
   if(gameMode==='live'){
+    const ansLabel = getCorrectAnswerLabel(q);
     Object.keys(hostConns).forEach(id=>{
-      const r=pendingResults[id]||{type:'result',correct:false,retry:false,streak:0,score:players[id]?.score||0,timedOut:true};
+      const r=pendingResults[id]||{type:'result',correct:false,retry:false,streak:0,score:players[id]?.score||0,earned:0,correctAnswer:ansLabel,timedOut:true};
       try{hostConns[id].send(r);}catch{}
     });
   }
@@ -1091,7 +1196,7 @@ function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz
 function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
 function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
 
-// === STUDENT JOIN (AUTO FULLSCREEN + iPAD AUTO-RETRY) ===
+// === STUDENT JOIN (AUTO FULLSCREEN + APPLE/iPAD FAST RETRY) ===
 document.getElementById('avatar-picker').innerHTML=AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.7rem;font-weight:800;">${a.name}</div></div>`).join('');
 function selectAvatar(i,el){myAvatar=i;document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');}
 function prefillSavedStudent(){const saved=JSON.parse(localStorage.getItem('boltquiz_student_profile')||'null');if(!saved)return;if(!document.getElementById('s-name').value&&saved.name)document.getElementById('s-name').value=saved.name;if(typeof saved.avatar==='number'){myAvatar=saved.avatar;document.querySelectorAll('.avatar-opt').forEach((o,i)=>o.classList.toggle('selected',i===myAvatar));}}
@@ -1104,26 +1209,35 @@ function joinAsStudent() {
   const code = document.getElementById('s-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   myName = document.getElementById('s-name').value.trim() || 'Hero';
   const msgEl = document.getElementById('s-join-msg');
-
-  if (!code) {
-    msgEl.textContent = 'Enter the Room Code!';
-    return;
-  }
+  if (!code) { msgEl.textContent = 'Enter the Room Code!'; return; }
 
   localStorage.setItem('boltquiz_student_profile', JSON.stringify({ name: myName, avatar: myAvatar, roomCode: code }));
-  msgEl.textContent = 'Connecting to room ' + code + '...';
+  msgEl.textContent = `Connecting to ${code}...`;
+
+  if (window._studentPeer && !window._studentPeer.destroyed) {
+    try { window._studentPeer.destroy(); } catch {}
+  }
 
   const sp = new Peer(undefined, PEER_CONFIG);
-  let attempts = 0;
-  const maxAttempts = 3;
-  let connected = false;
+  window._studentPeer = sp;
+  let attempts = 0, connected = false;
+  const maxAttempts = 4;
 
   const tryConnect = () => {
-    if (connected) return;
+    if (connected || sp.destroyed) return;
     attempts++;
-    studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true });
+    studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true, serialization: 'json' });
+
+    const timeout = setTimeout(() => {
+      if (!connected && attempts < maxAttempts) {
+        msgEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
+        try { studentConn.close(); } catch {}
+        tryConnect();
+      }
+    }, 3500);
 
     studentConn.on('open', () => {
+      clearTimeout(timeout);
       connected = true;
       msgEl.textContent = '';
       studentConn.send({ type: 'join', name: myName, avatar: myAvatar });
@@ -1134,9 +1248,9 @@ function joinAsStudent() {
 
     studentConn.on('data', handleStudentData);
     studentConn.on('error', () => {
+      clearTimeout(timeout);
       if (!connected && attempts < maxAttempts) {
-        msgEl.textContent = `Retrying (${attempts}/${maxAttempts})...`;
-        setTimeout(tryConnect, 1500);
+        setTimeout(tryConnect, 1200);
       }
     });
   };
@@ -1144,13 +1258,12 @@ function joinAsStudent() {
   sp.on('open', tryConnect);
   sp.on('error', (err) => {
     if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
-      msgEl.textContent = `Host waking up — retrying (${attempts}/${maxAttempts})...`;
-      setTimeout(tryConnect, 1500);
+      msgEl.textContent = `Finding room ${code} (${attempts}/${maxAttempts})...`;
+      setTimeout(tryConnect, 1200);
     } else if (!connected) {
-      msgEl.textContent =
-        err.type === 'peer-unavailable'
-          ? `Room "${code}" not found. Ask teacher to tap "Refresh Room" and stay on the tab.`
-          : `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
+      msgEl.textContent = err.type === 'peer-unavailable'
+        ? `Room "${code}" not found. Ask teacher to tap "Refresh Room".`
+        : `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
     }
   });
 }
@@ -1185,33 +1298,58 @@ function handleStudentData(msg){
   }else if(msg.type==='locked'){
     document.getElementById('s-scramble-slots').style.display='none';
     document.getElementById('s-scramble-tiles').style.display='none';
-    document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:clamp(1.1rem,3dvh,1.5rem);">Answer Locked In!<br><small style="color:var(--muted);">Waiting for everyone else...</small></p>';
+    document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:clamp(1.2rem,3.4dvh,1.7rem);">Answer Locked In!<br><small style="color:var(--muted);">Waiting for everyone else...</small></p>';
   }else if(msg.type==='result'){
     document.getElementById('s-score-badge').textContent=msg.score+' pts';
-    document.getElementById('s-controls').innerHTML='';
     document.getElementById('s-scramble-slots').style.display='none';
     document.getElementById('s-scramble-tiles').style.display='none';
+    document.getElementById('s-feedback').textContent='';
+
+    const box=document.getElementById('s-controls');
     if(msg.skipped){
-      document.getElementById('s-feedback').style.color='var(--muted)';
-      document.getElementById('s-feedback').textContent='Skipped — next question coming up!';
+      box.innerHTML=`
+        <div class="standing-card" style="padding:28px;">
+          <div style="font-size:clamp(1.8rem,5dvh,2.8rem);font-weight:900;color:var(--muted);">SKIPPED</div>
+          <div style="font-size:clamp(1.3rem,3.5dvh,2rem);font-weight:900;color:#fff;margin-top:8px;">+0 pts</div>
+          ${msg.correctAnswer?`<div style="margin-top:10px;color:var(--cyan);font-weight:800;">Answer: ${msg.correctAnswer}</div>`:''}
+        </div>`;
     }else if(msg.correct){
-      sfx.correct(msg.streak);animateCard('student-card','strike-pop');
-      document.getElementById('s-feedback').style.color='var(--emerald)';
-      document.getElementById('s-feedback').textContent=`STRIKE! Correct! Streak: ${msg.streak}`;
+      sfx.correct(msg.streak);
+      animateCard('student-card','strike-pop');
+      const gained=msg.earned||1000;
+      box.innerHTML=`
+        <div class="standing-card" style="padding:28px;border:3px solid var(--emerald);background:rgba(46,213,115,0.16);">
+          <div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--emerald);">✅ CORRECT!</div>
+          <div style="font-size:clamp(2.8rem,9dvh,4.8rem);font-weight:900;color:var(--gold);line-height:1.1;margin:10px 0;">+${gained} pts</div>
+          <div style="font-size:clamp(1rem,2.6dvh,1.3rem);font-weight:800;color:#fff;">
+            🔥 Streak: ${msg.streak} &nbsp;•&nbsp; Total: ${msg.score} pts
+          </div>
+        </div>`;
       if(msg.streak>=1){myPowerShield=true;}
       if(msg.streak>=2){myPowerDouble=true;}
       puWrap.style.display='flex';
       sBtn.style.display=myPowerShield?'inline-flex':'none';
       dBtn.style.display=myPowerDouble?'inline-flex':'none';
     }else if(msg.retry){
-      sfx.wrong();animateCard('student-card','shake-it');
+      sfx.wrong();
+      animateCard('student-card','shake-it');
       document.getElementById('s-feedback').style.color='var(--gold)';
       document.getElementById('s-feedback').textContent='Not quite! Try 1 more time!';
       if(lastStudentQ)renderStudentControls(lastStudentQ);
     }else{
-      sfx.wrong();animateCard('student-card','wrong-flash');
-      document.getElementById('s-feedback').style.color='var(--coral)';
-      document.getElementById('s-feedback').textContent=msg.timedOut?'Time is up! Watch the Smartboard!':(msg.autoNext?'Next question coming up!':'Not quite! Watch the Smartboard!');
+      sfx.wrong();
+      animateCard('student-card','wrong-flash');
+      box.innerHTML=`
+        <div class="standing-card" style="padding:28px;border:3px solid var(--coral);background:rgba(255,71,87,0.16);">
+          <div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--coral);">
+            ${msg.timedOut ? '⏰ TIME\'S UP' : '❌ NOT QUITE'}
+          </div>
+          <div style="font-size:clamp(2.2rem,7dvh,3.8rem);font-weight:900;color:#fff;margin:10px 0;">+0 pts</div>
+          ${msg.correctAnswer?`<div style="font-size:clamp(1.05rem,2.8dvh,1.35rem);font-weight:800;color:var(--emerald);margin-bottom:6px;">Correct Answer: ${msg.correctAnswer}</div>`:''}
+          <div style="font-size:clamp(1rem,2.6dvh,1.25rem);font-weight:800;color:var(--muted);">
+            Total: ${msg.score} pts
+          </div>
+        </div>`;
     }
   }else if(msg.type==='ended'){
     sfx.win();burstConfetti(80);
