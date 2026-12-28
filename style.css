@@ -19,7 +19,25 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 .qa-font { font-family: 'Balsamiq Sans', system-ui, sans-serif; }
-
+/* === Force Balsamiq Sans across ALL quiz questions, answers, options & tiles === */
+.qa-font,
+.q-text,
+.opt-btn,
+.opt-text,
+.scramble-slot,
+.scramble-tile,
+#s-prompt,
+#s-short-in,
+#h-short-results,
+#b-text,
+#b-o0, #b-o1, #b-o2, #b-o3,
+#b-scramble-ans,
+#b-short-ans,
+.import-preview-item,
+.import-preview-item input,
+.import-preview-item select {
+  font-family: 'Balsamiq Sans', sans-serif !important;
+}
 /* === PREMIUM LAYERED CSS ARENA BACKDROP === */
 .arena-bg {
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
