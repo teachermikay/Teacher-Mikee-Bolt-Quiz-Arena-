@@ -266,7 +266,7 @@
           <div class="q-body">
             <div class="q-stage-box">
               <div class="q-prompt-row">
-                <div class="q-text" id="h-q-text"></div>
+                <div class="q-text qa-font" id="h-q-text"></div>
                 <button class="btn btn-sm btn-ghost" id="h-read-btn" onclick="speakQuestion()">Read</button>
               </div>
               <img id="h-q-img" class="q-img" style="display:none;" />
@@ -423,6 +423,7 @@
     </div>
     <div class="toggle-row"><span>Enable Power-Ups (2x, Shield, +5s)</span><label class="switch"><input type="checkbox" id="set-powerups" checked><span class="slider"></span></label></div>
     <div class="toggle-row"><span>Second Chance (1 Extra Try)</span><label class="switch"><input type="checkbox" id="set-retry" checked><span class="slider"></span></label></div>
+    <div class="toggle-row" id="set-shuffle-row"><span>Shuffle MC Choices per Device (Anti-Cheat)</span><label class="switch"><input type="checkbox" id="set-shuffle" checked><span class="slider"></span></label></div>
     <div class="toggle-row" id="set-autoreveal-row"><span>Auto Learning Time when all answer</span><label class="switch"><input type="checkbox" id="set-autoreveal" checked><span class="slider"></span></label></div>
     <div style="display:flex;gap:10px;margin-top:16px;">
       <button class="btn btn-ghost" style="flex:1;" onclick="closeModals()">Cancel</button>
@@ -555,10 +556,12 @@ const DEFAULT_DECK = [
 ];
 let deck = JSON.parse(localStorage.getItem('boltquiz_deck')||'null') || JSON.parse(JSON.stringify(DEFAULT_DECK));
 let activeDeck=deck, missedQuestions=[], qOutcomes=[], pendingImport=[];
-let gameMode='live', pendingMode='live', pacingMode='wait', selectedTime=20, selectedTotalMin=5, selectedTeams=2, powerupsOn=true, retryOn=true, autoRevealOn=true;
+let gameMode='live', pendingMode='live', pacingMode='wait', selectedTime=20, selectedTotalMin=5, selectedTeams=2;
+let powerupsOn=true, retryOn=true, shuffleChoicesOn=true, autoRevealOn=true;
 let peer=null, roomCode='', hostConns={}, players={}, currentQ=-1, qTimer=null, timeLeft=20, maxTime=20, paused=false, phase='lobby', answersThisQ={}, triesThisQ={}, pendingResults={};
 let soloDoubleArmed=false, soloShieldArmed=false, teamTurnIdx=0, teamList=[];
-let studentConn=null, studentHeartbeat=null, studentRoomCode='', remoteConn=null, myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
+let studentConn=null, studentHeartbeat=null, studentRoomCode='', remoteConn=null, remotePeer=null, remoteHeartbeat=null, remoteRoomCode='';
+let myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
 let hostScrambleWord=[], hostScramblePicked=[], studentScrambleWord=[], studentScramblePicked=[];
 let botSprintTimer=null;
 
@@ -571,17 +574,26 @@ function showScreen(id){
   if(id==='builder')renderDeck();
   if(id==='student-join')prefillSavedStudent();
 }
-function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);clearInterval(studentHeartbeat);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
+function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);clearInterval(studentHeartbeat);clearInterval(remoteHeartbeat);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
 function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m.classList.remove('open'));}
 
 function formatMMSS(sec){const s=Math.max(0,sec);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
 function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function getCorrectAnswerLabel(q){
-  if(!q)return '';
-  if((q.type==='mc'||q.type==='tf')&&Array.isArray(q.options)&&q.options[parseInt(q.answer)]!==undefined){
-    return q.options[parseInt(q.answer)];
+function getAnswerLabel(q, val){
+  if(!q || val===undefined || val===null || val==='') return '';
+  if((q.type==='mc'||q.type==='tf') && Array.isArray(q.options)){
+    const idx = parseInt(val, 10);
+    if(!isNaN(idx) && q.options[idx] !== undefined) return q.options[idx];
   }
-  return q.answer ? String(q.answer) : '';
+  return String(val);
+}
+function getCorrectAnswerLabel(q){ return getAnswerLabel(q, q?.answer); }
+function publicQForStudent(q){
+  if(shuffleChoicesOn && q.type==='mc' && Array.isArray(q.options) && q.options.length>1){
+    const indices=shuffleArray(q.options.map((_,i)=>i));
+    return {type:q.type,text:q.text,options:indices.map(i=>q.options[i]),optMap:indices,scrambled:''};
+  }
+  return publicQ(q);
 }
 
 function renderProgressDots(){
@@ -613,6 +625,7 @@ function openSettings(mode){
   document.getElementById('set-title').textContent=mode==='solo'?'Solo Strike Settings':mode==='team'?'Team Battle Settings':'Live Arena Settings';
   document.getElementById('set-team-wrap').style.display=mode==='team'?'block':'none';
   document.getElementById('set-pacing-wrap').style.display=mode==='live'?'block':'none';
+  document.getElementById('set-shuffle-row').style.display=mode==='live'?'flex':'none';
   if(mode!=='live')pacingMode='wait';
   pickPacingMode(pacingMode);
   document.getElementById('modal-settings').classList.add('open');
@@ -632,6 +645,7 @@ function pickTeamPreset(n,el){selectedTeams=n;document.querySelectorAll('#team-p
 function launchSelectedMode(){
   powerupsOn=document.getElementById('set-powerups').checked;
   retryOn=document.getElementById('set-retry').checked;
+  shuffleChoicesOn=document.getElementById('set-shuffle').checked;
   autoRevealOn=document.getElementById('set-autoreveal').checked;
   closeModals();activeDeck=deck;missedQuestions=[];qOutcomes=[];
   if(pendingMode==='solo')startSoloMode();
@@ -654,7 +668,7 @@ function studentUnpickTile(pos){studentScramblePicked.splice(pos,1);renderScramb
 function clearStudentScramble(){studentScramblePicked=[];renderScrambleUI(studentScrambleWord,studentScramblePicked,'s-scramble-slots','s-scramble-tiles','studentPickTile','studentUnpickTile');}
 function submitStudentScramble(){submitStudentAnswer(studentScramblePicked.map(p=>p.ch).join('').toLowerCase());}
 
-// === BUILDER & TWO-PASS SMART IMPORT ===
+// === BUILDER & DEEP TWO-PASS SMART IMPORT ===
 function toggleBuilderFields(){const t=document.getElementById('b-type').value;document.getElementById('b-mc-fields').style.display=t==='mc'?'block':'none';document.getElementById('b-tf-fields').style.display=t==='tf'?'block':'none';document.getElementById('b-scramble-fields').style.display=t==='scramble'?'block':'none';document.getElementById('b-short-fields').style.display=t==='short'?'block':'none';}
 function handleBuilderImage(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(f);}
 window.addEventListener('paste',e=>{if(!document.getElementById('screen-builder').classList.contains('active'))return;const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(item){const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(item.getAsFile());}});
@@ -685,8 +699,8 @@ function normalizeAnswerCell(val, options = []) {
     if (options.length === 0 || idx < options.length) return idx;
   }
   if (/^[1-4]$/.test(s) && options.length >= parseInt(s, 10)) return parseInt(s, 10) - 1;
-  if (/^true$/i.test(s)) return 0;
-  if (/^false$/i.test(s)) return 1;
+  if (/^true$/i.test(s) || /^t$/i.test(s) || /^yes$/i.test(s)) return 0;
+  if (/^false$/i.test(s) || /^f$/i.test(s) || /^no$/i.test(s)) return 1;
   const lower = s.toLowerCase();
   const exactIdx = options.findIndex(o => String(o).trim().toLowerCase() === lower);
   if (exactIdx >= 0) return exactIdx;
@@ -701,7 +715,7 @@ function extractGlobalAnswerKey(raw) {
   if (!keyHeader) return { body: raw, keyMap };
   const body = raw.slice(0, keyHeader.index).trim();
   const keyBlock = keyHeader[1];
-  const pairRegex = /(?:Q(?:uestion)?\s*)?(\d+)\s*[\.\)\:\-]\s*([A-D](?:\b|[\.\)])|True|False|[1-4]\b|[^\r\n,;]+)/gi;
+  const pairRegex = /(?:Q(?:uestion)?\s*)?(\d+)\s*[\.\)\:\-]\s*([A-D](?:\b|[\.\)])|True|False|Yes|No|[TF]\b|[1-4]\b|[^\r\n,;]+)/gi;
   let m;
   while ((m = pairRegex.exec(keyBlock)) !== null) {
     const qNum = parseInt(m[1], 10);
@@ -745,9 +759,12 @@ function parseTableRows(rows) {
     }
     if (!text) continue;
     if (!['mc', 'tf', 'scramble', 'short'].includes(type)) {
-      if (options.length === 2 && options.every(o => /^(true|false)$/i.test(o))) type = 'tf';
+      const hasTFOpts = options.length === 2 && options.every(o => /^(true|false|yes|no|t|f)$/i.test(o));
+      const looksTF = /\b(true\s+or\s+false|t\s*\/\s*f|yes\s+or\s+no)\b/i.test(text) || /^(true|false|t|f)$/i.test(String(ansRaw).trim());
+      const looksScramble = /\b(unscramble|unjumble|scramble|jumbled|rearrange|anagram|letters\s*[:\-])\b/i.test(text) || /\b[a-z]\s*[-\/]\s*[a-z]\s*[-\/]\s*[a-z]/i.test(text);
+      if (hasTFOpts || (looksTF && options.length === 0)) type = 'tf';
       else if (options.length >= 2) type = 'mc';
-      else if (/unscramble|unjumble|scramble|jumbled/i.test(text)) type = 'scramble';
+      else if (looksScramble) type = 'scramble';
       else type = 'short';
     }
     if (type === 'tf' && options.length < 2) options = ['True', 'False'];
@@ -794,16 +811,46 @@ function parseSmartQuizText(raw) {
     }
   }
   flush();
+
+  // Pass 2: Deep type inspection, comprehension & answer alignment
   return out.map((q, idx) => {
     const qNumber = q.qNum || (idx + 1);
     let rawAns = q.answer;
-    if ((rawAns === null || rawAns === undefined || rawAns === '') && keyMap[qNumber] !== undefined) rawAns = keyMap[qNumber];
-    const hasTF = q.options.length === 2 && q.options.every(o => /^(true|false)$/i.test(o));
-    const looksScramble = /unscramble|unjumble|scramble|rearrange\s+the\s+letters|jumbled/i.test(q.text);
-    if (hasTF) { q.type = 'tf'; q.answer = normalizeAnswerCell(rawAns, q.options); }
-    else if (q.options.length >= 2) { q.type = 'mc'; q.options = q.options.slice(0, 4); q.answer = normalizeAnswerCell(rawAns, q.options); }
-    else if (looksScramble) { q.type = 'scramble'; q.answer = String(rawAns || '').trim().toLowerCase(); }
-    else { q.type = 'short'; q.answer = String(rawAns || '').trim(); }
+    if ((rawAns === null || rawAns === undefined || rawAns === '') && keyMap[qNumber] !== undefined) {
+      rawAns = keyMap[qNumber];
+    }
+
+    const text = q.text || '';
+    const hasTFOptions = q.options.length === 2 && q.options.every(o => /^(true|false|yes|no|t|f)$/i.test(o.trim()));
+    const looksTFByPrompt = /\b(true\s+or\s+false|t\s*\/\s*f|yes\s+or\s+no)\b/i.test(text) || /^(true|false|t|f)$/i.test(String(rawAns || '').trim());
+    const looksScramble = /\b(unscramble|unjumble|scramble|jumbled|rearrange\s+(?:the\s+)?letters|put\s+the\s+letters\s+in\s+order|letters\s*[:\-]|anagram)\b/i.test(text)
+      || /\b[a-z]\s*[-\/]\s*[a-z]\s*[-\/]\s*[a-z]/i.test(text);
+
+    if (hasTFOptions || (looksTFByPrompt && q.options.length === 0)) {
+      q.type = 'tf';
+      q.options = q.options.length === 2 ? q.options : ['True', 'False'];
+      const ansStr = String(rawAns || '').trim().toLowerCase();
+      if (/^(t|true|yes|0|a|1)$/.test(ansStr)) q.answer = 0;
+      else if (/^(f|false|no|1|b|2)$/.test(ansStr)) q.answer = 1;
+      else q.answer = normalizeAnswerCell(rawAns, q.options);
+    } else if (q.options.length >= 2) {
+      q.type = 'mc';
+      q.options = q.options.slice(0, 4);
+      q.answer = normalizeAnswerCell(rawAns, q.options);
+    } else if (looksScramble) {
+      q.type = 'scramble';
+      let target = String(rawAns || '').trim();
+      if (!target) {
+        const m = text.match(/\(([a-zA-Z]{2,})\)\s*$/);
+        if (m) target = m[1];
+      }
+      q.answer = target.toLowerCase();
+      q.options = [];
+    } else {
+      q.type = 'short';
+      q.answer = String(rawAns || '').trim();
+      q.options = [];
+    }
     return q;
   });
 }
@@ -974,12 +1021,13 @@ function startHostSession() {
   }
 }
 
-function initIndependentStateForPlayer(p){p.indDeck=activeDeck.map((_,i)=>i);p.indPos=0;p.indLoop=1;p.indTries=0;p.answered=p.answered||0;}
+// Shuffle from Loop 1 in Independent Sprint
+function initIndependentStateForPlayer(p){p.indDeck=shuffleArray(activeDeck.map((_,i)=>i));p.indPos=0;p.indLoop=1;p.indTries=0;p.answered=p.answered||0;}
 function sendNextIndependentQ(conn,p){
   if(!p.indDeck||p.indDeck.length===0)initIndependentStateForPlayer(p);
   if(p.indPos>=p.indDeck.length){p.indDeck=shuffleArray(activeDeck.map((_,i)=>i));p.indPos=0;p.indLoop=(p.indLoop||1)+1;}
   const qIdx=p.indDeck[p.indPos];p.curQIdx=qIdx;p.indTries=0;
-  conn.send({type:'question',q:publicQ(activeDeck[qIdx]),pacing:'independent',loop:p.indLoop,qPos:p.indPos+1,qTotal:p.indDeck.length});
+  conn.send({type:'question',q:publicQForStudent(activeDeck[qIdx]),pacing:'independent',loop:p.indLoop,qPos:p.indPos+1,qTotal:p.indDeck.length});
 }
 
 function handleHostMessage(conn,msg){
@@ -991,7 +1039,7 @@ function handleHostMessage(conn,msg){
     else{players[conn.peer]={id:conn.peer,name:msg.name,avatar:msg.avatar,score:0,correct:0,wrong:0,streak:0,answered:0};}
     const p=players[conn.peer];sfx.join();renderLobbyPlayers();
     conn.send({type:'joined',score:p.score,rejoined:!!ex});
-    if(phase==='question'){if(pacingMode==='independent')sendNextIndependentQ(conn,p);else conn.send({type:'question',q:publicQ(activeDeck[currentQ]),pacing:'wait'});}
+    if(phase==='question'){if(pacingMode==='independent')sendNextIndependentQ(conn,p);else conn.send({type:'question',q:publicQForStudent(activeDeck[currentQ]),pacing:'wait'});}
     else if(phase==='ended'){const sorted=Object.values(players).sort((a,b)=>b.score-a.score);conn.send({type:'ended',rank:sorted.findIndex(x=>x.id===p.id)+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});}
   }else if(msg.type==='answer'&&phase==='question'){
     if(pacingMode==='independent')recordIndependentAnswer(conn,conn.peer,msg.value,msg.doublePts,msg.shield,false);
@@ -1018,14 +1066,13 @@ function recordIndependentAnswer(conn,id,val,doublePts,shield,isSkip){
   }
   if(retryOn&&p.indTries===1&&q.type!=='short'){conn.send({type:'result',correct:false,retry:true,streak:p.streak,score:p.score,earned:0,autoNext:false});return;}
   p.wrong++;p.answered++;if(!shield)p.streak=0;if(!missedQuestions.includes(q))missedQuestions.push(q);p.indPos++;
-  conn.send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,correctAnswer:getCorrectAnswerLabel(q),autoNext:true});
+  conn.send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,pickedAnswer:getAnswerLabel(q,val),correctAnswer:getCorrectAnswerLabel(q),autoNext:true});
   renderLeaderboard();setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},1050);
 }
 
 function kickPlayer(id){delete players[id];if(hostConns[id]){hostConns[id].close();delete hostConns[id];}renderLobbyPlayers();}
 function renderLobbyPlayers(){const list=Object.values(players);document.getElementById('joined-count').textContent=list.length;document.getElementById('joined-list').innerHTML=list.map(p=>`<div class="player-chip"><span style="width:28px;height:28px;display:inline-block;">${AVATARS[p.avatar]?.svg||''}</span>${p.name}<button class="kick-btn" onclick="kickPlayer('${p.id}')">X</button></div>`).join('');}
 function addDemoBot(){const id='bot-'+Math.random().toString(36).slice(2,6),names=['12 Mia','05 Leo','18 Kai','03 Chloe','21 Ethan','09 Hana','14 Noah','07 Ruby'];players[id]={id,name:names[Math.floor(Math.random()*names.length)],avatar:Math.floor(Math.random()*AVATARS.length),score:0,correct:0,wrong:0,streak:0,answered:0};sfx.join();renderLobbyPlayers();}
-function broadcast(p){Object.values(hostConns).forEach(c=>{try{c.send(p);}catch{}});}
 function shuffleWord(w){const s=String(w).toLowerCase();let out=s.split('').sort(()=>Math.random()-0.5).join('');if(out===s&&s.length>1)out=s.split('').reverse().join('');return out;}
 function publicQ(q){return{type:q.type,text:q.text,options:q.options,scrambled:q.type==='scramble'?shuffleWord(q.answer):''};}
 
@@ -1037,7 +1084,7 @@ function startIndependentSprint(){
   document.getElementById('h-ring-wrap').style.display='none';document.getElementById('h-learn-btn').style.display='none';document.getElementById('h-next-btn').style.display='none';document.getElementById('h-read-btn').style.display='none';
   document.getElementById('h-q-img').style.display='none';document.getElementById('h-scramble-area').style.display='none';document.getElementById('h-short-results').style.display='none';
   document.getElementById('h-options').innerHTML='';document.getElementById('h-options').style.display='none';document.getElementById('h-retry-msg').textContent='';
-  document.getElementById('h-q-text').innerHTML='⚡ Independent Sprint Active!<br><span style="font-size:0.55em;color:var(--cyan);">Answer on your device — deck reshuffles when finished!</span>';
+  document.getElementById('h-q-text').innerHTML='⚡ Independent Sprint Active!<br><span style="font-size:0.55em;color:var(--cyan);">Answer on your device — shuffled for every hero!</span>';
   renderProgressDots();updateSidebarMode();showScreen('host-game');
   Object.values(players).forEach(p=>{initIndependentStateForPlayer(p);if(hostConns[p.id])sendNextIndependentQ(hostConns[p.id],p);});
   renderLeaderboard();updateTimerUI();startBGM(128);
@@ -1064,7 +1111,10 @@ function nextQuestion(){
   else if(q.type==='short'){optBox.style.display='none';srBox.style.display='block';srBox.innerHTML='<p style="color:var(--muted);">Waiting for short responses...</p>';}
   else{optBox.style.display='grid';optBox.innerHTML=q.options.map((o,i)=>`<button class="opt-btn opt-${i}" id="h-opt-${i}" onclick="onScreenAnswer(${i})"><span>${['▲','◆','●','■'][i]}</span><span class="opt-text">${o}</span><div class="bar-fill" id="h-bar-${i}" style="width:0%"></div></button>`).join('');}
   showScreen('host-game');renderLeaderboard();updateTimerUI();updateAnswerRing();
-  if(gameMode==='live'){broadcast({type:'question',q:pq,pacing:'wait'});Object.values(players).filter(p=>p.id.startsWith('bot-')).forEach(b=>{setTimeout(()=>{if(phase==='question'&&q.type!=='short')recordAnswer(b.id,Math.floor(Math.random()*(q.options.length||2)),false,false);},1200+Math.random()*3000);});}
+  if(gameMode==='live'){
+    Object.values(hostConns).forEach(conn=>{try{conn.send({type:'question',q:publicQForStudent(q),pacing:'wait'});}catch{}});
+    Object.values(players).filter(p=>p.id.startsWith('bot-')).forEach(b=>{setTimeout(()=>{if(phase==='question'&&q.type!=='short')recordAnswer(b.id,Math.floor(Math.random()*(q.options.length||2)),false,false);},1200+Math.random()*3000);});
+  }
   startBGM(128);
   qTimer=setInterval(()=>{if(paused)return;timeLeft--;updateTimerUI();if(timeLeft===5)startBGM(148);if(timeLeft<=5&&timeLeft>0)sfx.tick();if(timeLeft<=0)revealLearningTime();},1000);
 }
@@ -1105,7 +1155,7 @@ function recordAnswer(id,val,doublePts,shield){
   answersThisQ[id]=val;p.wrong++;p.answered++;if(!shield)p.streak=0;if(gameMode!=='live')qOutcomes[currentQ]='wrong';
   if(!missedQuestions.includes(q))missedQuestions.push(q);
   if(gameMode==='live'){
-    pendingResults[id]={type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,correctAnswer:getCorrectAnswerLabel(q)};
+    pendingResults[id]={type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,pickedAnswer:getAnswerLabel(q,val),correctAnswer:getCorrectAnswerLabel(q)};
     if(hostConns[id])hostConns[id].send({type:'locked'});
   }else{
     sfx.wrong();animateCard('host-stage-card','wrong-flash');document.getElementById('h-retry-msg').textContent='';
@@ -1158,11 +1208,7 @@ function startStudentHeartbeat(code) {
 function connectStudentPeer(code, isSilentReconnect = false) {
   const msgEl = document.getElementById('s-join-msg');
   if (!isSilentReconnect) msgEl.textContent = `Connecting to ${code}...`;
-
-  if (window._studentPeer && !window._studentPeer.destroyed) {
-    try { window._studentPeer.destroy(); } catch {}
-  }
-
+  if (window._studentPeer && !window._studentPeer.destroyed) { try { window._studentPeer.destroy(); } catch {} }
   const sp = new Peer(undefined, PEER_CONFIG);
   window._studentPeer = sp;
   let attempts = 0, connected = false;
@@ -1172,7 +1218,6 @@ function connectStudentPeer(code, isSilentReconnect = false) {
     if (connected || sp.destroyed) return;
     attempts++;
     studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true, serialization: 'json' });
-
     const timeout = setTimeout(() => {
       if (!connected && attempts < maxAttempts) {
         if (!isSilentReconnect) msgEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
@@ -1180,26 +1225,15 @@ function connectStudentPeer(code, isSilentReconnect = false) {
         tryConnect();
       }
     }, 3500);
-
     studentConn.on('open', () => {
-      clearTimeout(timeout);
-      connected = true;
-      studentRoomCode = code;
-      msgEl.textContent = '';
+      clearTimeout(timeout); connected = true; studentRoomCode = code; msgEl.textContent = '';
       studentConn.send({ type: 'join', name: myName, avatar: myAvatar });
-      document.getElementById('s-profile').innerHTML =
-        `<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
-      showScreen('student-play');
-      startStudentHeartbeat(code);
+      document.getElementById('s-profile').innerHTML = `<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
+      showScreen('student-play'); startStudentHeartbeat(code);
     });
-
     studentConn.on('data', handleStudentData);
-    studentConn.on('error', () => {
-      clearTimeout(timeout);
-      if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200);
-    });
+    studentConn.on('error', () => { clearTimeout(timeout); if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200); });
   };
-
   sp.on('open', tryConnect);
   sp.on('error', (err) => {
     if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
@@ -1215,9 +1249,7 @@ function connectStudentPeer(code, isSilentReconnect = false) {
 
 function joinAsStudent() {
   initAudio();
-  if (document.documentElement.requestFullscreen) {
-    document.documentElement.requestFullscreen().catch(() => {});
-  }
+  if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
   const code = document.getElementById('s-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   myName = document.getElementById('s-name').value.trim() || 'Hero';
   if (!code) { document.getElementById('s-join-msg').textContent = 'Enter the Room Code!'; return; }
@@ -1237,9 +1269,7 @@ function renderStudentControls(q){
 
 function handleStudentData(msg){
   if(msg.type==='pong') return;
-  const puWrap=document.getElementById('s-powerup-unlock');
-  const dBtn=document.getElementById('s-double-btn');
-  const sBtn=document.getElementById('s-shield-btn');
+  const puWrap=document.getElementById('s-powerup-unlock'),dBtn=document.getElementById('s-double-btn'),sBtn=document.getElementById('s-shield-btn');
 
   if(msg.type==='joined'){
     document.getElementById('s-score-badge').textContent=(msg.score||0)+' pts';
@@ -1264,7 +1294,7 @@ function handleStudentData(msg){
     document.getElementById('s-feedback').textContent='';
     const box=document.getElementById('s-controls');
     if(msg.skipped){
-      box.innerHTML=`<div class="standing-card" style="padding:28px;"><div style="font-size:clamp(1.8rem,5dvh,2.8rem);font-weight:900;color:var(--muted);">SKIPPED</div><div style="font-size:clamp(1.3rem,3.5dvh,2rem);font-weight:900;color:#fff;margin-top:8px;">+0 pts</div>${msg.correctAnswer?`<div style="margin-top:10px;color:var(--cyan);font-weight:800;">Answer: ${msg.correctAnswer}</div>`:''}</div>`;
+      box.innerHTML=`<div class="standing-card" style="padding:28px;"><div style="font-size:clamp(1.8rem,5dvh,2.8rem);font-weight:900;color:var(--muted);">SKIPPED</div><div style="font-size:clamp(1.3rem,3.5dvh,2rem);font-weight:900;color:#fff;margin-top:8px;">+0 pts</div>${msg.correctAnswer?`<div class="qa-font" style="margin-top:10px;color:var(--cyan);font-weight:800;">Answer: ${msg.correctAnswer}</div>`:''}</div>`;
     }else if(msg.correct){
       sfx.correct(msg.streak);animateCard('student-card','strike-pop');
       const gained=msg.earned||1000;
@@ -1281,7 +1311,7 @@ function handleStudentData(msg){
       if(lastStudentQ)renderStudentControls(lastStudentQ);
     }else{
       sfx.wrong();animateCard('student-card','wrong-flash');
-      box.innerHTML=`<div class="standing-card" style="padding:28px;border:3px solid var(--coral);background:rgba(255,71,87,0.16);"><div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--coral);">${msg.timedOut ? '⏰ TIME\'S UP' : '❌ NOT QUITE'}</div><div style="font-size:clamp(2.2rem,7dvh,3.8rem);font-weight:900;color:#fff;margin:10px 0;">+0 pts</div>${msg.correctAnswer?`<div style="font-size:clamp(1.05rem,2.8dvh,1.35rem);font-weight:800;color:var(--emerald);margin-bottom:6px;">Correct Answer: ${msg.correctAnswer}</div>`:''}<div style="font-size:clamp(1rem,2.6dvh,1.25rem);font-weight:800;color:var(--muted);">Total: ${msg.score} pts</div></div>`;
+      box.innerHTML=`<div class="standing-card" style="padding:28px;border:3px solid var(--coral);background:rgba(255,71,87,0.16);"><div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--coral);">${msg.timedOut ? '⏰ TIME\'S UP' : '❌ NOT QUITE'}</div><div style="font-size:clamp(2.2rem,7dvh,3.8rem);font-weight:900;color:#fff;margin:10px 0;">+0 pts</div>${msg.pickedAnswer?`<div class="qa-font" style="font-size:clamp(0.95rem,2.4dvh,1.15rem);font-weight:700;color:#fda4af;margin-bottom:4px;">You picked: ${msg.pickedAnswer}</div>`:''}${msg.correctAnswer?`<div class="qa-font" style="font-size:clamp(1.05rem,2.8dvh,1.35rem);font-weight:800;color:var(--emerald);margin-bottom:6px;">Correct Answer: ${msg.correctAnswer}</div>`:''}<div style="font-size:clamp(1rem,2.6dvh,1.25rem);font-weight:800;color:var(--muted);">Total: ${msg.score} pts</div></div>`;
     }
   }else if(msg.type==='ended'){
     clearInterval(studentHeartbeat);sfx.win();burstConfetti(80);
@@ -1296,13 +1326,21 @@ function handleStudentData(msg){
 
 function activateStudentDouble(){myDoubleArmed=true;myPowerDouble=false;flashLightning();document.getElementById('s-double-btn').style.display='none';}
 function activateStudentShield(){myShieldArmed=true;myPowerShield=false;sfx.freeze();document.getElementById('s-shield-btn').style.display='none';}
-function submitStudentAnswer(val){if(!studentConn)return;initAudio();studentConn.send({type:'answer',value:val,doublePts:myDoubleArmed,shield:myShieldArmed});myDoubleArmed=false;myShieldArmed=false;document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Locking in...</p>';}
+function submitStudentAnswer(val){
+  if(!studentConn)return;
+  initAudio();
+  let sendVal = val;
+  if(lastStudentQ && lastStudentQ.type==='mc' && Array.isArray(lastStudentQ.optMap)){
+    const origIdx = lastStudentQ.optMap[parseInt(val,10)];
+    if(origIdx !== undefined) sendVal = origIdx;
+  }
+  studentConn.send({type:'answer',value:sendVal,doublePts:myDoubleArmed,shield:myShieldArmed});
+  myDoubleArmed=false;myShieldArmed=false;
+  document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Locking in...</p>';
+}
 function skipStudentQuestion(){if(!studentConn)return;studentConn.send({type:'skip'});document.getElementById('s-controls').innerHTML='<p style="color:var(--muted);font-weight:900;font-size:1.05rem;">Skipping...</p>';}
 
-let remotePeer = null;
-let remoteHeartbeat = null;
-let remoteRoomCode = '';
-
+// === TEACHER REMOTE (Apple / Android Wi-Fi Fix + Heartbeat Auto-Reconnect) ===
 function startRemoteHeartbeat(code) {
   clearInterval(remoteHeartbeat);
   remoteHeartbeat = setInterval(() => {
@@ -1316,37 +1354,21 @@ function startRemoteHeartbeat(code) {
 }
 
 function connectRemote(isSilentReconnect = false) {
-  const code = (isSilentReconnect ? remoteRoomCode : document.getElementById('r-code').value)
-    .replace(/[^A-Za-z0-9]/g, '')
-    .toUpperCase();
+  const code = (isSilentReconnect ? remoteRoomCode : document.getElementById('r-code').value).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   const statusEl = document.getElementById('r-status');
   const padEl = document.getElementById('r-pad');
-
-  if (!code) {
-    statusEl.textContent = 'Enter the Room Code!';
-    return;
-  }
-
+  if (!code) { statusEl.textContent = 'Enter the Room Code!'; return; }
   remoteRoomCode = code;
   if (!isSilentReconnect) statusEl.textContent = `Connecting to ${code}...`;
-
-  if (remotePeer && !remotePeer.destroyed) {
-    try { remotePeer.destroy(); } catch {}
-  }
-
+  if (remotePeer && !remotePeer.destroyed) { try { remotePeer.destroy(); } catch {} }
   remotePeer = new Peer(undefined, PEER_CONFIG);
-  let attempts = 0;
-  let connected = false;
+  let attempts = 0, connected = false;
   const maxAttempts = 4;
 
   const tryConnect = () => {
     if (connected || remotePeer.destroyed) return;
     attempts++;
-    remoteConn = remotePeer.connect('BOLTQUIZ-' + code, {
-      reliable: true,
-      serialization: 'json'
-    });
-
+    remoteConn = remotePeer.connect('BOLTQUIZ-' + code, { reliable: true, serialization: 'json' });
     const timeout = setTimeout(() => {
       if (!connected && attempts < maxAttempts) {
         if (!isSilentReconnect) statusEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
@@ -1354,28 +1376,20 @@ function connectRemote(isSilentReconnect = false) {
         tryConnect();
       }
     }, 3500);
-
     remoteConn.on('open', () => {
-      clearTimeout(timeout);
-      connected = true;
+      clearTimeout(timeout); connected = true;
       statusEl.textContent = 'Connected to ' + code;
       padEl.style.display = 'flex';
       startRemoteHeartbeat(code);
     });
-
     remoteConn.on('close', () => {
       connected = false;
       if (document.getElementById('screen-remote-join').classList.contains('active')) {
         statusEl.textContent = 'Connection dropped — reconnecting...';
       }
     });
-
-    remoteConn.on('error', () => {
-      clearTimeout(timeout);
-      if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200);
-    });
+    remoteConn.on('error', () => { clearTimeout(timeout); if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200); });
   };
-
   remotePeer.on('open', tryConnect);
   remotePeer.on('error', (err) => {
     if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
