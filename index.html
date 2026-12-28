@@ -269,7 +269,7 @@
                 <div class="q-text" id="h-q-text"></div>
                 <button class="btn btn-sm btn-ghost" id="h-read-btn" onclick="speakQuestion()">Read</button>
               </div>
-              <img id="h-q-img" class="q-img" style="display:none;" />
+              <img id="h-q-img" class="q-img" style="display:none;" alt="Question visual" />
               <div id="h-retry-msg" style="text-align:center;color:var(--gold);font-weight:900;font-size:1.15rem;min-height:22px;"></div>
             </div>
             <div id="h-scramble-area" style="display:none;text-align:center;">
@@ -352,6 +352,7 @@
           </div>
         </div>
         <h2 id="s-prompt" class="qa-font">Waiting for teacher...</h2>
+        <img id="s-q-img" class="q-img s-q-img" style="display:none;" alt="Question visual" />
         <div id="s-scramble-slots" class="scramble-slots" style="display:none;"></div>
         <div id="s-scramble-tiles" class="scramble-tiles" style="display:none;"></div>
         <div id="s-controls"></div>
@@ -1027,7 +1028,7 @@ function renderLobbyPlayers(){const list=Object.values(players);document.getElem
 function addDemoBot(){const id='bot-'+Math.random().toString(36).slice(2,6),names=['12 Mia','05 Leo','18 Kai','03 Chloe','21 Ethan','09 Hana','14 Noah','07 Ruby'];players[id]={id,name:names[Math.floor(Math.random()*names.length)],avatar:Math.floor(Math.random()*AVATARS.length),score:0,correct:0,wrong:0,streak:0,answered:0};sfx.join();renderLobbyPlayers();}
 function broadcast(p){Object.values(hostConns).forEach(c=>{try{c.send(p);}catch{}});}
 function shuffleWord(w){const s=String(w).toLowerCase();let out=s.split('').sort(()=>Math.random()-0.5).join('');if(out===s&&s.length>1)out=s.split('').reverse().join('');return out;}
-function publicQ(q){return{type:q.type,text:q.text,options:q.options,scrambled:q.type==='scramble'?shuffleWord(q.answer):''};}
+function publicQ(q){return{type:q.type,text:q.text,options:q.options,img:q.img||'',scrambled:q.type==='scramble'?shuffleWord(q.answer):''};}
 
 function startLiveQuiz(){if(!activeDeck.length)return alert('Add a question first!');if(pacingMode==='independent')startIndependentSprint();else{currentQ=-1;qOutcomes=[];nextQuestion();}}
 
@@ -1055,7 +1056,7 @@ function nextQuestion(){
   document.getElementById('h-pause-btn').textContent='Pause';document.getElementById('h-retry-msg').textContent='';
   document.getElementById('h-freeze-btn').style.display=powerupsOn?'inline-flex':'none';
   document.getElementById('solo-powerups').style.display=(gameMode==='solo'&&powerupsOn)?'flex':'none';
-  const imgEl=document.getElementById('h-q-img');if(q.img){imgEl.src=q.img;imgEl.style.display='block';}else imgEl.style.display='none';
+  const imgEl=document.getElementById('h-q-img');if(q.img){imgEl.src=q.img;imgEl.style.display='block';}else{imgEl.removeAttribute('src');imgEl.style.display='none';}
   renderTeamStrip();renderProgressDots();updateSidebarMode();
   const optBox=document.getElementById('h-options'),srBox=document.getElementById('h-short-results'),scBox=document.getElementById('h-scramble-area');
   scBox.style.display='none';srBox.style.display='none';optBox.innerHTML='';
@@ -1165,24 +1166,12 @@ function connectStudentPeer(code, isSilentReconnect = false) {
 
   const sp = new Peer(undefined, PEER_CONFIG);
   window._studentPeer = sp;
-  let attempts = 0, connected = false;
-  const maxAttempts = 4;
+  let connected = false;
 
-  const tryConnect = () => {
-    if (connected || sp.destroyed) return;
-    attempts++;
-    studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true, serialization: 'json' });
-
-    const timeout = setTimeout(() => {
-      if (!connected && attempts < maxAttempts) {
-        if (!isSilentReconnect) msgEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
-        try { studentConn.close(); } catch {}
-        tryConnect();
-      }
-    }, 3500);
+  sp.on('open', () => {
+    studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true });
 
     studentConn.on('open', () => {
-      clearTimeout(timeout);
       connected = true;
       studentRoomCode = code;
       msgEl.textContent = '';
@@ -1194,21 +1183,24 @@ function connectStudentPeer(code, isSilentReconnect = false) {
     });
 
     studentConn.on('data', handleStudentData);
-    studentConn.on('error', () => {
-      clearTimeout(timeout);
-      if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200);
+    studentConn.on('error', (e) => {
+      if (!connected && !isSilentReconnect) {
+        msgEl.textContent = `Connection failed (${e.type || 'webrtc'}). Check Wi-Fi and try again.`;
+      }
     });
-  };
 
-  sp.on('open', tryConnect);
+    setTimeout(() => {
+      if (!connected && !isSilentReconnect) {
+        msgEl.textContent = `Still waiting on network… Try a phone hotspot to rule out Wi-Fi firewall.`;
+      }
+    }, 8000);
+  });
+
   sp.on('error', (err) => {
-    if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
-      if (!isSilentReconnect) msgEl.textContent = `Finding room ${code} (${attempts}/${maxAttempts})...`;
-      setTimeout(tryConnect, 1200);
-    } else if (!connected && !isSilentReconnect) {
+    if (!connected && !isSilentReconnect) {
       msgEl.textContent = err.type === 'peer-unavailable'
-        ? `Room "${code}" not found. Ask teacher to tap "Refresh Room".`
-        : `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
+        ? `Room "${code}" not found. Tap "Refresh Room" on the host.`
+        : `Signaling error (${err.type}). Check internet and tap Enter Arena.`;
     }
   });
 }
@@ -1240,6 +1232,7 @@ function handleStudentData(msg){
   const puWrap=document.getElementById('s-powerup-unlock');
   const dBtn=document.getElementById('s-double-btn');
   const sBtn=document.getElementById('s-shield-btn');
+  const sImg=document.getElementById('s-q-img');
 
   if(msg.type==='joined'){
     document.getElementById('s-score-badge').textContent=(msg.score||0)+' pts';
@@ -1252,6 +1245,7 @@ function handleStudentData(msg){
     if(studentPacing==='independent'){lb.style.display='inline-flex';lb.textContent=`Loop ${msg.loop||1} • Q${msg.qPos||1}/${msg.qTotal||1}`;}
     else lb.style.display='none';
     document.getElementById('s-prompt').textContent=msg.q.text;
+    if(sImg){if(msg.q.img){sImg.src=msg.q.img;sImg.style.display='block';}else{sImg.removeAttribute('src');sImg.style.display='none';}}
     renderStudentControls(msg.q);
   }else if(msg.type==='locked'){
     document.getElementById('s-scramble-slots').style.display='none';
@@ -1286,6 +1280,7 @@ function handleStudentData(msg){
   }else if(msg.type==='ended'){
     clearInterval(studentHeartbeat);sfx.win();burstConfetti(80);
     puWrap.style.display='none';
+    if(sImg){sImg.removeAttribute('src');sImg.style.display='none';}
     document.getElementById('s-scramble-slots').style.display='none';
     document.getElementById('s-scramble-tiles').style.display='none';
     document.getElementById('s-feedback').textContent='';
