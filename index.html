@@ -4,16 +4,16 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>BoltQuiz Arena — Created by Teacher Mikee</title>
-<link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)">
-<link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin>
-<link href="[https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap](https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap)" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css" />
-<script src="[https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js](https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js)"></script>
-<script src="[https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js](https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js)"></script>
-<script src="[https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js](https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js)"></script>
-<script src="[https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js](https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js)"></script>
-<script src="[https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js](https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js)"></script>
-<script src="[https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js](https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js)"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 <body class="home-mode">
 <div class="arena-bg"></div>
@@ -685,7 +685,7 @@ async function importAnyQuizFile(e){
       const res=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
       imp=parseSmartQuizText(res.value);
     }else if(ext==='pdf'){
-      pdfjsLib.GlobalWorkerOptions.workerSrc='[https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js](https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js)';
+      pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
       let t='';
       for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);t+=(await pg.getTextContent()).items.map(i=>i.str).join('\n')+'\n';}
@@ -855,7 +855,6 @@ function recordAnswer(id,val,doublePts,shield){
     answersThisQ[id]=val;p.correct++;p.answered++;p.streak++;if(gameMode!=='live')qOutcomes[currentQ]='correct';
     const bonus=Math.round(Math.min(timeLeft,maxTime-2)*15);p.score+=(1000+Math.max(0,bonus)+(p.streak>=3?200:0))*(doublePts?2:1);
     if(gameMode==='live'){
-      // Surprise reveal: hold result until timer ends or everyone answers
       pendingResults[id]={type:'result',correct:true,retry:false,streak:p.streak,score:p.score};
       if(hostConns[id])hostConns[id].send({type:'locked'});
     }else{
@@ -885,7 +884,6 @@ function revealLearningTime(){
   if(q.type==='mc'||q.type==='tf'){q.options.forEach((_,i)=>{const el=document.getElementById('h-opt-'+i),bar=document.getElementById('h-bar-'+i),cnt=vals.filter(v=>parseInt(v)===i).length;if(bar)bar.style.width=Math.round((cnt/total)*100)+'%';if(el)el.classList.add(i===parseInt(q.answer)?'correct':'dimmed');});}
   else if(q.type==='scramble'){document.getElementById('h-scramble-slots').innerHTML=String(q.answer).toLowerCase().split('').map(ch=>`<span class="scramble-slot filled" style="background:var(--emerald);color:#052e16;">${ch}</span>`).join('');document.getElementById('h-scramble-tiles').innerHTML='';}
   burstConfetti(48);
-  // Reveal each player's surprise result now
   if(gameMode==='live'){
     Object.keys(hostConns).forEach(id=>{
       const r=pendingResults[id]||{type:'result',correct:false,retry:false,streak:0,score:players[id]?.score||0,timedOut:true};
@@ -974,7 +972,6 @@ function handleStudentData(msg){
       sfx.correct(msg.streak);animateCard('student-card','strike-pop');
       document.getElementById('s-feedback').style.color='var(--emerald)';
       document.getElementById('s-feedback').textContent=`STRIKE! Correct! Streak: ${msg.streak}`;
-      // Only show power-ups AFTER a correct answer
       if(msg.streak>=1){myPowerShield=true;}
       if(msg.streak>=2){myPowerDouble=true;}
       puWrap.style.display='flex';
@@ -1023,3 +1020,4 @@ function updateHomeDeckBadge(){const el=document.getElementById('home-deck-count
 })();
 </script>
 </body>
+</html>
