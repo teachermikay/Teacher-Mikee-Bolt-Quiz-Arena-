@@ -206,7 +206,21 @@ label { display: block; font-size: 0.8rem; font-weight: 800; color: var(--cyan);
 /* === LOBBY === */
 .lobby-split { display: grid; grid-template-columns: 360px 1fr; gap: 14px; height: 100%; min-height: 0; }
 .lobby-qr-pane { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
-.qr-large { padding: 12px; background: #fff; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+.qr-large {
+  padding: 12px;
+  background: #fff;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 240px;
+  min-height: 240px;
+}
+.qr-large img, .qr-large canvas {
+  width: 220px !important;
+  height: 220px !important;
+  display: block;
+}
 .room-code-box {
   font-size: 2.3rem; font-weight: 900; letter-spacing: 6px; color: var(--gold);
   background: rgba(255,196,0,0.12); border: 2px solid var(--gold);
@@ -403,6 +417,7 @@ th { background: rgba(0,229,255,0.14); color: var(--cyan); position: sticky; top
   .game-layout { grid-template-columns: 1fr; grid-template-rows: 1fr 165px; }
   .options-grid { grid-template-columns: 1fr; }
   .builder-grid { grid-template-columns: 1fr; }
+  .qr-large { min-width: 184px; min-height: 184px; }
   .qr-large img, .qr-large canvas { width: 160px !important; height: 160px !important; }
   .brand-sub { display: none; }
   .corner-mascot { display: none !important; }
