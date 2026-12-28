@@ -1,446 +1,467 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BoltQuiz Arena</title>
-
-  <!-- Fonts: Balsamiq Sans for all quiz questions & answers -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
-
-  <!-- Libraries -->
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-
-  <link rel="stylesheet" href="style.css" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>BoltQuiz Arena — Created by Teacher Mikee</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 <body class="home-mode">
-  <div id="sparks-layer"></div>
-  <div id="lightning-flash"></div>
-  <canvas id="fx-canvas"></canvas>
+<div class="arena-bg"></div>
+<div class="sparks" id="sparks-layer"></div>
 
-  <div class="app-shell">
-    <!-- TOP BAR -->
-    <header class="app-header teacher-only">
-      <div class="brand" onclick="goHome()" style="cursor:pointer;">
-        <span class="brand-bolt">⚡</span>
-        <span class="brand-name">BoltQuiz Arena</span>
+<svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+  <defs>
+    <filter id="fxGoldGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
+      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+    <filter id="fxIceGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4.5" result="blur" />
+      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+  </defs>
+</svg>
+
+<svg class="bolt-side bolt-left" viewBox="0 0 110 600" fill="none">
+  <polyline points="55,0 20,122 64,148 16,294 60,322 14,474 52,498 26,600" stroke="#ff7b00" stroke-width="11" stroke-linejoin="round" opacity="0.45"/>
+  <polyline points="55,0 20,122 64,148 16,294 60,322 14,474 52,498 26,600" stroke="#ffd166" stroke-width="5" stroke-linejoin="round"/>
+  <polyline points="55,0 20,122 64,148 16,294 60,322 14,474 52,498 26,600" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>
+<svg class="bolt-side bolt-right" viewBox="0 0 110 600" fill="none">
+  <polyline points="55,0 90,116 46,144 94,288 50,318 96,468 56,492 84,600" stroke="#0284c7" stroke-width="11" stroke-linejoin="round" opacity="0.45"/>
+  <polyline points="55,0 90,116 46,144 94,288 50,318 96,468 56,492 84,600" stroke="#00e5ff" stroke-width="5" stroke-linejoin="round"/>
+  <polyline points="55,0 90,116 46,144 94,288 50,318 96,468 56,492 84,600" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>
+<canvas id="fx-canvas"></canvas>
+<div id="lightning-flash"></div>
+<div class="corner-mascot corner-mascot-left" id="mascot-left" aria-hidden="true"></div>
+<div class="corner-mascot corner-mascot-right" id="mascot-right" aria-hidden="true"></div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand" onclick="goHome()">
+      <svg width="36" height="36" viewBox="0 0 64 64" fill="none">
+        <defs><linearGradient id="crestG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffe066"/><stop offset="100%" stop-color="#ff6d00"/></linearGradient></defs>
+        <rect width="64" height="64" rx="16" fill="#0f173f" stroke="#00e5ff" stroke-width="3.5"/>
+        <path d="M36 9L15 36h14l-3 19 23-28H35l1-18z" fill="url(#crestG)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div class="brand-title">BOLTQUIZ ARENA</div>
+        <div class="brand-sub">Created by Teacher Mikee</div>
       </div>
-      <div class="header-actions">
-        <button class="btn btn-sm btn-ghost sfx-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
-        <button class="btn btn-sm btn-ghost bgm-toggle-btn" onclick="toggleBGM()">BGM: ON</button>
-        <button class="btn btn-sm btn-ghost fx-toggle-btn" onclick="toggleLowFX()">FX: HIGH</button>
-        <button class="btn btn-sm btn-ghost" onclick="toggleFullscreen()">Fullscreen</button>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost btn-sm teacher-only fx-toggle-btn" onclick="toggleLowFX()">FX: HIGH</button>
+      <button class="btn btn-ghost btn-sm teacher-only bgm-toggle-btn" onclick="toggleBGM()">BGM: ON</button>
+      <button class="btn btn-ghost btn-sm sfx-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
+      <button class="btn btn-gold btn-sm teacher-only" onclick="showScreen('builder')">My Quiz</button>
+      <button class="btn btn-ghost btn-sm teacher-only" onclick="showLastResults()">Scores</button>
+      <button class="btn btn-ghost btn-sm" onclick="toggleFullscreen()">Full</button>
+    </div>
+  </header>
+
+  <main class="screens-wrap">
+    <!-- HOME -->
+    <section id="screen-home" class="screen active">
+      <div class="hero">
+        <div class="hero-logo-stage">
+          <div class="hero-aura"></div>
+          <svg class="hero-crest" viewBox="0 0 320 190" fill="none">
+            <defs>
+              <linearGradient id="goldPlate" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#78350f"/></linearGradient>
+              <linearGradient id="hornFrost" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f0f9ff"/><stop offset="55%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient>
+              <linearGradient id="visorGlow" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#00e5ff"/><stop offset="50%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>
+              <linearGradient id="fireCore" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#991b1b"/></linearGradient>
+            </defs>
+            <path d="M52 84 L28 60 L38 56 L16 32" stroke="#ff9f1c" stroke-width="3.5" stroke-linecap="round" filter="url(#fxGoldGlow)"/>
+            <path d="M268 84 L292 60 L282 56 L304 32" stroke="#00e5ff" stroke-width="3.5" stroke-linecap="round" filter="url(#fxIceGlow)"/>
+            <g transform="translate(46, 56) rotate(-26)">
+              <rect x="24" y="34" width="12" height="72" rx="5" fill="#451a03" stroke="#fbbf24" stroke-width="2"/>
+              <rect x="4" y="10" width="52" height="30" rx="8" fill="url(#fireCore)" stroke="#fef08a" stroke-width="2.5"/>
+              <path d="M18 16 L33 25 L26 26 L36 35" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>
+            </g>
+            <g transform="translate(226, 56) rotate(26)">
+              <rect x="24" y="38" width="12" height="68" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+              <polygon points="30,4 48,26 38,44 22,44 12,26" fill="url(#hornFrost)" stroke="#e0f2fe" stroke-width="2.5"/>
+              <circle cx="30" cy="26" r="6" fill="#fff"/>
+            </g>
+            <path d="M114 114 C64 110, 44 68, 56 32 C74 52, 86 78, 122 92 Z" fill="url(#hornFrost)" stroke="#e0f9ff" stroke-width="2.5"/>
+            <path d="M206 114 C256 110, 276 68, 264 32 C246 52, 234 78, 198 92 Z" fill="url(#hornFrost)" stroke="#e0f9ff" stroke-width="2.5"/>
+            <path d="M132 48 L140 20 L160 36 L180 20 L188 48 Z" fill="url(#goldPlate)" stroke="#fef9c3" stroke-width="2.2" stroke-linejoin="round" filter="url(#fxGoldGlow)"/>
+            <circle cx="160" cy="39" r="5" fill="#00e5ff"/>
+            <path d="M160 44 L208 66 L202 128 L160 172 L118 128 L112 66 Z" fill="#172554" stroke="url(#goldPlate)" stroke-width="5.5" stroke-linejoin="round"/>
+            <path d="M160 54 L196 72 L192 122 L160 158 L128 122 L124 72 Z" fill="url(#goldPlate)" opacity="0.22"/>
+            <path d="M126 98 L160 108 L194 98 L186 118 L160 124 L134 118 Z" fill="#090d24" stroke="#93c5fd" stroke-width="2"/>
+            <path d="M132 103 L156 110 L148 117 L134 114 Z" fill="url(#visorGlow)" filter="url(#fxIceGlow)"/>
+            <path d="M188 103 L164 110 L172 117 L186 114 Z" fill="url(#visorGlow)" filter="url(#fxIceGlow)"/>
+            <polygon points="160,78 171,100 160,152 149,100" fill="url(#goldPlate)" stroke="#fef9c3" stroke-width="2"/>
+            <polygon points="160,84 167,96 160,108 153,96" fill="#00e5ff" stroke="#fff" stroke-width="1.5"/>
+          </svg>
+        </div>
+
+        <div class="title-forged">
+          <svg class="title-bolt" viewBox="0 0 48 48" fill="none"><path d="M29 4L10 27h12l-3 17 19-23H26l3-17z" fill="#ffd60a" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+          BOLTQUIZ <span class="title-blue">ARENA</span>
+          <svg class="title-bolt" viewBox="0 0 48 48" fill="none"><path d="M29 4L10 27h12l-3 17 19-23H26l3-17z" fill="#00e5ff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+        </div>
+        <p class="tagline">Think Fast. Strike First. Claim the Crown!</p>
+
+        <div class="mode-pills">
+          <div class="mode-card mode-solo" onclick="openSettings('solo')">
+            <svg class="mode-ico" viewBox="0 0 64 64" fill="none"><path d="M32 6L54 14v18c0 15-10 23-22 27C20 55 10 47 10 32V14l22-8z" fill="#fde047" stroke="#fff" stroke-width="3"/><path d="M32 14v37" stroke="#991b1b" stroke-width="4.5"/><path d="M21 26h22" stroke="#991b1b" stroke-width="4" stroke-linecap="round"/></svg>
+            <div><h3>Solo Strike</h3><p>1 Player • Practice & Power-Ups</p></div>
+          </div>
+          <div class="mode-card mode-team" onclick="openSettings('team')">
+            <svg class="mode-ico" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="24" fill="rgba(0,0,0,0.28)" stroke="#fecdd3" stroke-width="3"/><path d="M16 48L48 16M16 16l32 32" stroke="#fde047" stroke-width="6.5" stroke-linecap="round"/><circle cx="32" cy="32" r="8" fill="#fff"/></svg>
+            <div><h3>Team Battle</h3><p>On-Screen • 2 to 4 Teams</p></div>
+          </div>
+          <div class="mode-card mode-live" onclick="openSettings('live')">
+            <svg class="mode-ico" viewBox="0 0 64 64" fill="none"><rect x="12" y="9" width="40" height="46" rx="8" fill="#0f172a" stroke="#e0f2fe" stroke-width="3"/><path d="M21 20h10v10H21zM33 20h10v10H33zM21 34h10v10H21z" fill="#00e5ff"/><circle cx="38" cy="39" r="5" fill="#ffd60a"/></svg>
+            <div><h3>Live Class Arena</h3><p>QR Code • Wait or Independent</p></div>
+          </div>
+        </div>
+
+        <div class="deck-preview-pill">⚡ Active Deck: <strong id="home-deck-count">5 Questions</strong></div>
+
+        <div class="home-actions-row">
+          <button class="btn" onclick="showScreen('student-join')">Join with Code</button>
+          <button class="btn btn-violet" onclick="showScreen('remote-join')">Teacher Remote</button>
+          <button class="btn btn-emerald" onclick="showScreen('builder')">Import Word / PPT / PDF / Excel</button>
+        </div>
+
+        <div class="home-util-dock">
+          <button class="btn btn-ghost btn-sm fx-toggle-btn" onclick="toggleLowFX()">FX: HIGH</button>
+          <button class="btn btn-ghost btn-sm bgm-toggle-btn" onclick="toggleBGM()">BGM: ON</button>
+          <button class="btn btn-ghost btn-sm sfx-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
+          <button class="btn btn-gold btn-sm" onclick="showScreen('builder')">My Quiz</button>
+          <button class="btn btn-ghost btn-sm" onclick="showLastResults()">Scores</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleFullscreen()">Full</button>
+        </div>
+
+        <div class="credit-pill">Created by Teacher Mikee • Zero Accounts • Elementary Safe</div>
       </div>
-    </header>
+    </section>
 
-    <main class="app-main">
-      <!-- HOME SCREEN -->
-      <section id="screen-home" class="screen active">
-        <div class="home-hero">
-          <div class="home-mascot-left" id="mascot-left"></div>
-          <div class="home-title-wrap">
-            <h1 class="title-forged">BOLTQUIZ ARENA</h1>
-            <p class="home-sub">Live Classroom Battle • Powered by Teacher Mikee</p>
-            <div class="badge" id="home-deck-count" style="margin-top:8px;">5 Questions</div>
-          </div>
-          <div class="home-mascot-right" id="mascot-right"></div>
-        </div>
-
-        <div class="mode-grid">
-          <div class="card mode-card" onclick="openSettings('live')">
-            <div class="mode-icon">📡</div>
-            <h3>Live Arena</h3>
-            <p>Students join via QR code on iPad, iPhone, or Chromebook.</p>
-          </div>
-          <div class="card mode-card" onclick="openSettings('solo')">
-            <div class="mode-icon">⚡</div>
-            <h3>Solo Strike</h3>
-            <p>Play directly on the Smartboard with streaks & power-ups.</p>
-          </div>
-          <div class="card mode-card" onclick="openSettings('team')">
-            <div class="mode-icon">🛡️</div>
-            <h3>Team Battle</h3>
-            <p>Split the class into 2–4 teams for turn-based showdown.</p>
-          </div>
-          <div class="card mode-card" onclick="showScreen('builder')">
-            <div class="mode-icon">🛠️</div>
-            <h3>Quiz Builder</h3>
-            <p>Create, edit, or smart-import DOCX, PDF, PPTX, Excel & CSV.</p>
+    <!-- QUIZ BUILDER -->
+    <section id="screen-builder" class="screen">
+      <div class="card" style="height:100%;display:flex;flex-direction:column;gap:10px;">
+        <div class="q-header">
+          <h2>Quiz Builder & Smart Import</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-ghost" onclick="downloadSampleCSV()">Sample CSV</button>
+            <button class="btn btn-sm btn-emerald" onclick="exportQuizJSON()">Export JSON</button>
+            <label class="btn btn-sm btn-gold" style="margin:0;">Import DOCX/PPTX/PDF/XLSX/CSV/JSON<input type="file" accept=".json,.csv,.xlsx,.xls,.docx,.pptx,.pdf" style="display:none;" onchange="importAnyQuizFile(event)" /></label>
+            <button class="btn btn-sm btn-ghost" onclick="goHome()">Back</button>
           </div>
         </div>
-
-        <div class="home-bottom-bar">
-          <button class="btn btn-ghost btn-sm" onclick="showScreen('student-join')">Join as Student</button>
-          <button class="btn btn-violet btn-sm" onclick="showScreen('remote-join')">Teacher Remote</button>
-          <button class="btn btn-emerald btn-sm" onclick="showLastResults()">Last Scores</button>
-        </div>
-      </section>
-
-      <!-- QUIZ BUILDER -->
-      <section id="screen-builder" class="screen">
-        <div class="builder-layout">
-          <div class="card builder-form">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-              <h2>Quiz Builder</h2>
-              <button class="btn btn-ghost btn-sm" onclick="goHome()">Back</button>
-            </div>
-
-            <div class="import-box" style="margin-bottom:12px;padding:12px;border-radius:14px;background:rgba(0,229,255,0.08);border:1px dashed var(--cyan);">
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
-                <label class="btn btn-sm btn-cyan" style="cursor:pointer;margin:0;">
-                  📂 Smart Import (DOCX / PDF / PPTX / XLSX / CSV / JSON)
-                  <input type="file" accept=".json,.csv,.xlsx,.xls,.docx,.pdf,.pptx" onchange="importAnyQuizFile(event)" style="display:none;" />
-                </label>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button class="btn btn-sm btn-ghost" onclick="downloadSampleCSV()">Sample CSV</button>
-                  <button class="btn btn-sm btn-ghost" onclick="exportQuizJSON()">Export JSON</button>
-                </div>
-              </div>
-              <p id="import-status" style="font-size:0.82rem;color:var(--cyan);margin-top:6px;"></p>
-            </div>
-
+        <p style="color:var(--muted);font-size:0.86rem;" id="import-status">Reads files locally in your browser. Press <b>Ctrl+V</b> to paste images!</p>
+        <div class="builder-grid">
+          <div class="builder-col">
             <label>Question Type</label>
             <select id="b-type" onchange="toggleBuilderFields()">
-              <option value="mc">Multiple Choice</option>
+              <option value="mc">Multiple Choice (4 Options)</option>
               <option value="tf">True / False</option>
-              <option value="scramble">Unscramble Word</option>
-              <option value="short">Short Answer / Poll</option>
+              <option value="scramble">Unjumble / Word Scramble</option>
+              <option value="short">Short Answer / Class Poll</option>
             </select>
-
             <label>Question Prompt</label>
-            <textarea id="b-text" class="qa-font" rows="2" placeholder="Enter your question..."></textarea>
-
+            <textarea id="b-text" rows="2" class="qa-font" placeholder="Enter question..."></textarea>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div><label>Time (sec)</label><input id="b-time" type="number" min="5" max="120" value="20" /></div>
+              <div><label>Image (Upload/Ctrl+V)</label><input type="file" accept="image/*" onchange="handleBuilderImage(event)" /></div>
+            </div>
+            <img id="b-img-preview" class="q-img" style="display:none;max-height:90px;" />
             <div id="b-mc-fields">
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <div><label>Option A</label><input id="b-o0" class="qa-font" placeholder="Choice A" /></div>
-                <div><label>Option B</label><input id="b-o1" class="qa-font" placeholder="Choice B" /></div>
-                <div><label>Option C</label><input id="b-o2" class="qa-font" placeholder="Choice C" /></div>
-                <div><label>Option D</label><input id="b-o3" class="qa-font" placeholder="Choice D" /></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <input id="b-o0" class="qa-font" placeholder="Option A" />
+                <input id="b-o1" class="qa-font" placeholder="Option B" />
+                <input id="b-o2" class="qa-font" placeholder="Option C" />
+                <input id="b-o3" class="qa-font" placeholder="Option D" />
               </div>
-              <label>Correct Answer</label>
-              <select id="b-ans">
-                <option value="0">Option A</option>
-                <option value="1">Option B</option>
-                <option value="2">Option C</option>
-                <option value="3">Option D</option>
-              </select>
+              <label>Correct Option</label>
+              <select id="b-ans"><option value="0">Option A</option><option value="1">Option B</option><option value="2">Option C</option><option value="3">Option D</option></select>
             </div>
-
-            <div id="b-tf-fields" style="display:none;">
-              <label>Correct Answer</label>
-              <select id="b-tf-ans">
-                <option value="0">True</option>
-                <option value="1">False</option>
-              </select>
-            </div>
-
-            <div id="b-scramble-fields" style="display:none;">
-              <label>Target Word (unscrambled answer)</label>
-              <input id="b-scramble-ans" class="qa-font" placeholder="e.g., lightning" />
-            </div>
-
-            <div id="b-short-fields" style="display:none;">
-              <label>Correct Answer (leave blank for open poll)</label>
-              <input id="b-short-ans" class="qa-font" placeholder="Optional exact match..." />
-            </div>
-
-            <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap;">
-              <div style="flex:1;min-width:120px;">
-                <label>Time (seconds)</label>
-                <input id="b-time" type="number" min="5" max="120" value="20" />
-              </div>
-              <div style="flex:1;min-width:160px;">
-                <label>Optional Image (or Paste Ctrl+V)</label>
-                <input type="file" accept="image/*" onchange="handleBuilderImage(event)" />
-              </div>
-            </div>
-            <img id="b-img-preview" style="display:none;max-height:90px;border-radius:10px;margin-top:6px;" />
-
-            <div style="display:flex;gap:8px;margin-top:10px;">
-              <button class="btn btn-gold" style="flex:1;" onclick="addQuestion()">+ Add Question</button>
-              <button class="btn btn-coral btn-sm" onclick="resetDefaultDeck()">Reset Default</button>
-            </div>
+            <div id="b-tf-fields" style="display:none;"><label>Correct</label><select id="b-tf-ans"><option value="0">True</option><option value="1">False</option></select></div>
+            <div id="b-scramble-fields" style="display:none;"><label>Target Word</label><input id="b-scramble-ans" class="qa-font" placeholder="e.g., lightning" /></div>
+            <div id="b-short-fields" style="display:none;"><label>Expected Answer (blank = poll)</label><input id="b-short-ans" class="qa-font" placeholder="e.g., apple" /></div>
+            <button class="btn btn-gold btn-sm" style="width:100%;" onclick="addQuestion()">+ Add Question</button>
           </div>
-
-          <div class="card builder-deck">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <h3>Current Deck (<span id="deck-count">0</span>)</h3>
-            </div>
-            <div id="deck-list" style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:60dvh;"></div>
+          <div class="builder-col">
+            <div class="q-header" style="margin-bottom:8px;"><h3>Deck (<span id="deck-count">0</span>)</h3><button class="btn btn-sm btn-coral" onclick="resetDefaultDeck()">Reset</button></div>
+            <div id="deck-list" style="display:flex;flex-direction:column;gap:8px;"></div>
           </div>
-        </div>
-      </section>
-
-      <!-- HOST LOBBY -->
-      <section id="screen-host-lobby" class="screen">
-        <div class="lobby-layout">
-          <div class="card lobby-qr-card">
-            <h3>Scan to Join</h3>
-            <div class="qr-large" id="qr-student"></div>
-            <div class="room-code-box" id="room-code">----</div>
-            <p id="host-status" style="font-size:0.88rem;color:var(--cyan);margin-top:6px;">Starting room...</p>
-            <div style="display:flex;gap:8px;margin-top:10px;justify-content:center;flex-wrap:wrap;">
-              <button class="btn btn-ghost btn-sm" onclick="startHostSession()">Refresh Room</button>
-              <button class="btn btn-coral btn-sm" onclick="goHome()">Cancel</button>
-            </div>
-          </div>
-
-          <div class="card lobby-players-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-              <h2>Players Joined: <span id="joined-count">0</span></h2>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-violet btn-sm" onclick="openRemoteModal()">Teacher Remote</button>
-                <button class="btn btn-ghost btn-sm" onclick="addDemoBot()">+ Demo Bot</button>
-                <button class="btn btn-gold btn-sm" onclick="startLiveQuiz()">Start Game</button>
-              </div>
-            </div>
-            <div class="player-grid" id="joined-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- GAMEPLAY -->
-      <section id="screen-host-game" class="screen">
-        <div class="game-layout">
-          <div class="card game-stage" id="host-stage-card">
-            <div class="team-strip" id="team-strip" style="display:none;"></div>
-            <div class="q-header">
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span class="badge" id="h-mode-badge">LIVE</span>
-                <span class="badge" id="h-q-num">Q 1/1</span>
-              </div>
-              <div class="timer-wrap">
-                <div class="ring-wrap" id="h-ring-wrap">
-                  <svg viewBox="0 0 36 36">
-                    <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="3.5"/>
-                    <circle id="h-ring-arc" cx="18" cy="18" r="15" fill="none" stroke="#00e5ff" stroke-width="3.5" stroke-dasharray="94.2" stroke-dashoffset="94.2"/>
-                  </svg>
-                  <div class="ring-text" id="h-ring-text">0/0</div>
-                </div>
-                <div class="timer-pill" id="h-timer">20</div>
-              </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn btn-sm" onclick="useFreezeTime()" id="h-freeze-btn">+5s</button>
-                <button class="btn btn-sm btn-ghost" id="h-pause-btn" onclick="togglePause()">Pause</button>
-                <button class="btn btn-sm btn-violet" id="h-learn-btn" onclick="revealLearningTime()">Learn</button>
-                <button class="btn btn-sm btn-ghost" onclick="pickRandomStudent()">Pick</button>
-                <button class="btn btn-sm btn-gold" id="h-next-btn" onclick="nextQuestion()">Next</button>
-                <button class="btn btn-sm btn-coral" onclick="endGame()">End</button>
-              </div>
-            </div>
-            <div class="timer-track"><div class="timer-fill" id="h-timer-bar"></div></div>
-            <div class="q-dots-strip" id="h-q-dots"></div>
-            <div class="powerup-bar" id="solo-powerups" style="display:none;">
-              <button class="btn btn-gold btn-sm" onclick="activateSoloDouble()">2x Lightning Strike</button>
-              <button class="btn btn-emerald btn-sm" onclick="activateSoloShield()">Streak Shield</button>
-            </div>
-            <div class="q-body">
-              <div class="q-stage-box">
-                <div class="q-prompt-row">
-                  <div class="q-text qa-font" id="h-q-text"></div>
-                  <button class="btn btn-sm btn-ghost" id="h-read-btn" onclick="speakQuestion()">Read</button>
-                </div>
-                <img id="h-q-img" class="q-img" style="display:none;" />
-                <div id="h-retry-msg" style="text-align:center;color:var(--gold);font-weight:900;font-size:1.15rem;min-height:22px;"></div>
-              </div>
-              <div id="h-scramble-area" style="display:none;text-align:center;">
-                <div class="scramble-slots" id="h-scramble-slots"></div>
-                <div class="scramble-tiles" id="h-scramble-tiles"></div>
-                <div id="h-solo-scramble-in" style="display:none;gap:10px;justify-content:center;margin-top:8px;">
-                  <button class="btn btn-ghost btn-sm" onclick="clearHostScramble()">Clear</button>
-                  <button class="btn btn-gold btn-sm" onclick="submitHostScramble()">Submit Word</button>
-                </div>
-              </div>
-              <div class="options-grid" id="h-options"></div>
-              <div id="h-short-results" style="display:none;text-align:center;"></div>
-            </div>
-          </div>
-
-          <aside class="card lb-sidebar">
-            <div id="lb-standard-wrap" style="display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;">
-              <h3>Live Rankings</h3>
-              <div class="lb-bars" id="h-leaderboard"></div>
-              <div class="rejoin-mini-card" id="rejoin-mini-card" style="display:none;" onclick="openRejoinModal()">
-                <div class="qr-mini" id="qr-rejoin-mini"></div>
-                <div class="rejoin-mini-meta"><span>REJOIN QR</span><strong id="rejoin-code-mini">----</strong><small>Tap to enlarge</small></div>
-              </div>
-            </div>
-            <div class="solo-hero-hud" id="solo-hero-hud">
-              <div class="solo-hero-avatar" id="solo-hud-avatar"></div>
-              <div><div class="solo-score-big" id="solo-hud-score">0</div><div class="solo-score-label">Total Points</div></div>
-              <div class="solo-streak-pill" id="solo-hud-streak">🔥 0x Streak</div>
-              <div class="solo-acc-box">
-                <div class="solo-acc-stats"><span style="color:var(--emerald);" id="solo-hud-correct">✓ 0 Correct</span><span style="color:var(--coral);" id="solo-hud-wrong">✕ 0 Wrong</span></div>
-                <div class="solo-acc-track"><div class="solo-acc-fill" id="solo-hud-acc-fill"></div></div>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- FINAL RESULTS -->
-      <section id="screen-results" class="screen">
-        <div class="card results-layout">
-          <div class="title-forged" style="font-size:clamp(2rem,4.6dvh,3.4rem);">ARENA CHAMPIONS</div>
-          <div class="podium" id="podium"></div>
-          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <button class="btn btn-emerald btn-sm" onclick="exportResultsCSV()">Export CSV (Excel)</button>
-            <button class="btn btn-violet btn-sm" id="replay-missed-btn" onclick="replayMissed()">Replay Missed Only</button>
-            <button class="btn btn-gold btn-sm" onclick="goHome()">Back to Hub</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Rank</th><th>Hero</th><th>Player</th><th>Correct</th><th>Wrong</th><th>Total</th></tr></thead>
-              <tbody id="results-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- STUDENT JOIN -->
-      <section id="screen-student-join" class="screen">
-        <div class="card" style="max-width:480px;margin:auto;width:100%;max-height:100%;overflow-y:auto;">
-          <h2 style="margin-bottom:10px;">Join BoltQuiz Arena</h2>
-          <label>Room Code</label>
-          <input id="s-code" maxlength="6" placeholder="e.g., BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
-          <label>Your Name (or Seat # + Name)</label>
-          <input id="s-name" placeholder="e.g., 12 Mia" />
-          <label>Choose Your Hero</label>
-          <div class="avatar-grid" id="avatar-picker"></div>
-          <button class="btn btn-gold" style="width:100%;" onclick="joinAsStudent()">Enter Arena</button>
-          <p id="s-join-msg" style="color:var(--gold);margin-top:8px;text-align:center;font-weight:800;"></p>
-        </div>
-      </section>
-
-      <!-- STUDENT PLAY -->
-      <section id="screen-student-play" class="screen">
-        <div class="card" id="student-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0;">
-            <div id="s-profile" style="font-weight:900;display:flex;align-items:center;gap:8px;"></div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <span class="badge" id="s-loop-badge" style="display:none;background:rgba(0,229,255,0.2);border-color:var(--cyan);color:var(--cyan);">Loop 1</span>
-              <div class="badge" id="s-score-badge">0 pts</div>
-            </div>
-          </div>
-          <h2 id="s-prompt" class="qa-font">Waiting for teacher...</h2>
-          <div id="s-scramble-slots" class="scramble-slots" style="display:none;"></div>
-          <div id="s-scramble-tiles" class="scramble-tiles" style="display:none;"></div>
-          <div id="s-controls"></div>
-          <div class="powerup-bar" id="s-powerup-unlock" style="display:none;">
-            <button class="btn btn-gold btn-sm" id="s-double-btn" style="display:none;" onclick="activateStudentDouble()">⚡ Use 2x Strike Next</button>
-            <button class="btn btn-emerald btn-sm" id="s-shield-btn" style="display:none;" onclick="activateStudentShield()">🛡 Use Shield Next</button>
-          </div>
-          <p id="s-feedback" style="font-weight:900;font-size:clamp(1rem,2.4dvh,1.25rem);min-height:26px;flex-shrink:0;"></p>
-        </div>
-      </section>
-
-      <!-- TEACHER REMOTE -->
-      <section id="screen-remote-join" class="screen">
-        <div class="card" style="max-width:420px;margin:auto;width:100%;text-align:center;">
-          <h2 style="margin-bottom:8px;">Teacher Remote</h2>
-          <label>Room Code</label>
-          <input id="r-code" maxlength="6" placeholder="BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
-          <button class="btn btn-violet" style="width:100%;" onclick="connectRemote()">Connect Remote</button>
-          <p id="r-status" style="margin-top:8px;color:var(--muted);"></p>
-          <div id="r-pad" style="display:none;margin-top:12px;flex-direction:column;gap:8px;">
-            <button class="btn btn-gold" onclick="sendRemote('start')">Start Game</button>
-            <button class="btn" onclick="sendRemote('freeze')">+5s Freeze</button>
-            <button class="btn btn-ghost" onclick="sendRemote('pause')">Pause / Resume</button>
-            <button class="btn btn-violet" onclick="sendRemote('reveal')">Learning Time</button>
-            <button class="btn btn-emerald" onclick="sendRemote('next')">Next Question</button>
-            <button class="btn btn-coral" onclick="sendRemote('end')">End Game</button>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="app-footer teacher-only">BoltQuiz Arena • Created by Teacher Mikee • Shortcuts: Space Pause | L Learn | Right Next | M Mute</footer>
-  </div>
-
-  <!-- EDITABLE IMPORT PREVIEW MODAL -->
-  <div class="modal-backdrop" id="modal-import-preview">
-    <div class="card modal-box" style="max-width:640px;">
-      <h2 style="color:var(--gold);margin-bottom:6px;">Preview & Edit Imported Questions</h2>
-      <p id="preview-summary" style="font-size:0.86rem;color:var(--cyan);margin-bottom:8px;"></p>
-      <div class="import-preview-list" id="import-preview-list"></div>
-      <div style="display:flex;gap:10px;margin-top:10px;">
-        <button class="btn btn-ghost" style="flex:1;" onclick="closeModals()">Cancel</button>
-        <button class="btn btn-emerald" style="flex:1;" onclick="commitImportedQuestions()">Import Selected</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- GAME SETTINGS MODAL -->
-  <div class="modal-backdrop" id="modal-settings">
-    <div class="card modal-box">
-      <div class="settings-hero-badge" id="set-badge">ARENA CONFIG</div>
-      <h2 id="set-title" style="margin-bottom:12px;font-size:1.6rem;">Game Settings</h2>
-      <div id="set-pacing-wrap" style="display:none;">
-        <label>Classroom Pacing Mode</label>
-        <div class="pacing-grid">
-          <button class="preset-pill active" id="pace-wait-btn" onclick="pickPacingMode('wait')">Wait for Me<br><small style="font-weight:600;opacity:0.85;">Teacher clicks Next</small></button>
-          <button class="preset-pill" id="pace-ind-btn" onclick="pickPacingMode('independent')">Independent Gaming<br><small style="font-weight:600;opacity:0.85;">Self-paced sprint</small></button>
         </div>
       </div>
-      <label id="set-time-label">Seconds per Question</label>
-      <div class="preset-grid" id="time-presets"></div>
-      <div id="set-team-wrap" style="display:none;">
-        <label>Number of Teams</label>
-        <div class="team-pick-grid" id="team-presets">
-          <button class="preset-pill active" onclick="pickTeamPreset(2,this)">2 Teams</button>
-          <button class="preset-pill" onclick="pickTeamPreset(3,this)">3 Teams</button>
-          <button class="preset-pill" onclick="pickTeamPreset(4,this)">4 Teams</button>
+    </section>
+
+    <!-- LIVE LOBBY -->
+    <section id="screen-host-lobby" class="screen">
+      <div class="lobby-split">
+        <div class="card lobby-qr-pane">
+          <div style="font-size:1rem;font-weight:900;color:var(--cyan);">SCAN TO JOIN</div>
+          <div class="qr-large" id="qr-student"></div>
+          <div class="room-code-box" id="room-code">----</div>
+          <p style="font-size:0.9rem;color:var(--muted);" id="host-status"><span class="status-dot"></span>Starting room...</p>
+          <button class="btn btn-ghost btn-sm" onclick="startHostSession()">Refresh Room</button>
+        </div>
+        <div class="card lobby-players-pane">
+          <div class="q-header">
+            <h2>Joined Heroes (<span id="joined-count">0</span>)</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-violet btn-sm" onclick="openRemoteModal()">Teacher Remote</button>
+              <button class="btn btn-ghost btn-sm" onclick="addDemoBot()">+ Demo Bot</button>
+              <button class="btn btn-gold btn-sm" onclick="startLiveQuiz()">Start Game</button>
+            </div>
+          </div>
+          <div class="player-grid" id="joined-list"></div>
         </div>
       </div>
-      <div class="toggle-row"><span>Enable Power-Ups (2x, Shield, +5s)</span><label class="switch"><input type="checkbox" id="set-powerups" checked><span class="slider"></span></label></div>
-      <div class="toggle-row"><span>Second Chance (1 Extra Try)</span><label class="switch"><input type="checkbox" id="set-retry" checked><span class="slider"></span></label></div>
-      <div class="toggle-row" id="set-shuffle-row"><span>Shuffle MC Choices per Device (Anti-Cheat)</span><label class="switch"><input type="checkbox" id="set-shuffle" checked><span class="slider"></span></label></div>
-      <div class="toggle-row" id="set-autoreveal-row"><span>Auto Learning Time when all answer</span><label class="switch"><input type="checkbox" id="set-autoreveal" checked><span class="slider"></span></label></div>
-      <div style="display:flex;gap:10px;margin-top:16px;">
-        <button class="btn btn-ghost" style="flex:1;" onclick="closeModals()">Cancel</button>
-        <button class="btn btn-gold" style="flex:1;" onclick="launchSelectedMode()">Launch Arena!</button>
+    </section>
+
+    <!-- GAMEPLAY -->
+    <section id="screen-host-game" class="screen">
+      <div class="game-layout">
+        <div class="card game-stage" id="host-stage-card">
+          <div class="team-strip" id="team-strip" style="display:none;"></div>
+          <div class="q-header">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="badge" id="h-mode-badge">LIVE</span>
+              <span class="badge" id="h-q-num">Q 1/1</span>
+            </div>
+            <div class="timer-wrap">
+              <div class="ring-wrap" id="h-ring-wrap">
+                <svg viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="3.5"/>
+                  <circle id="h-ring-arc" cx="18" cy="18" r="15" fill="none" stroke="#00e5ff" stroke-width="3.5" stroke-dasharray="94.2" stroke-dashoffset="94.2"/>
+                </svg>
+                <div class="ring-text" id="h-ring-text">0/0</div>
+              </div>
+              <div class="timer-pill" id="h-timer">20</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="useFreezeTime()" id="h-freeze-btn">+5s</button>
+              <button class="btn btn-sm btn-ghost" id="h-pause-btn" onclick="togglePause()">Pause</button>
+              <button class="btn btn-sm btn-violet" id="h-learn-btn" onclick="revealLearningTime()">Learn</button>
+              <button class="btn btn-sm btn-ghost" onclick="pickRandomStudent()">Pick</button>
+              <button class="btn btn-sm btn-gold" id="h-next-btn" onclick="nextQuestion()">Next</button>
+              <button class="btn btn-sm btn-coral" onclick="endGame()">End</button>
+            </div>
+          </div>
+          <div class="timer-track"><div class="timer-fill" id="h-timer-bar"></div></div>
+          <div class="q-dots-strip" id="h-q-dots"></div>
+          <div class="powerup-bar" id="solo-powerups" style="display:none;">
+            <button class="btn btn-gold btn-sm" onclick="activateSoloDouble()">2x Lightning Strike</button>
+            <button class="btn btn-emerald btn-sm" onclick="activateSoloShield()">Streak Shield</button>
+          </div>
+          <div class="q-body">
+            <div class="q-stage-box">
+              <div class="q-prompt-row">
+                <div class="q-text" id="h-q-text"></div>
+                <button class="btn btn-sm btn-ghost" id="h-read-btn" onclick="speakQuestion()">Read</button>
+              </div>
+              <img id="h-q-img" class="q-img" style="display:none;" />
+              <div id="h-retry-msg" style="text-align:center;color:var(--gold);font-weight:900;font-size:1.15rem;min-height:22px;"></div>
+            </div>
+            <div id="h-scramble-area" style="display:none;text-align:center;">
+              <div class="scramble-slots" id="h-scramble-slots"></div>
+              <div class="scramble-tiles" id="h-scramble-tiles"></div>
+              <div id="h-solo-scramble-in" style="display:none;gap:10px;justify-content:center;margin-top:8px;">
+                <button class="btn btn-ghost btn-sm" onclick="clearHostScramble()">Clear</button>
+                <button class="btn btn-gold btn-sm" onclick="submitHostScramble()">Submit Word</button>
+              </div>
+            </div>
+            <div class="options-grid" id="h-options"></div>
+            <div id="h-short-results" style="display:none;text-align:center;"></div>
+          </div>
+        </div>
+
+        <aside class="card lb-sidebar">
+          <div id="lb-standard-wrap" style="display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;">
+            <h3>Live Rankings</h3>
+            <div class="lb-bars" id="h-leaderboard"></div>
+            <div class="rejoin-mini-card" id="rejoin-mini-card" style="display:none;" onclick="openRejoinModal()">
+              <div class="qr-mini" id="qr-rejoin-mini"></div>
+              <div class="rejoin-mini-meta"><span>REJOIN QR</span><strong id="rejoin-code-mini">----</strong><small>Tap to enlarge</small></div>
+            </div>
+          </div>
+          <div class="solo-hero-hud" id="solo-hero-hud">
+            <div class="solo-hero-avatar" id="solo-hud-avatar"></div>
+            <div><div class="solo-score-big" id="solo-hud-score">0</div><div class="solo-score-label">Total Points</div></div>
+            <div class="solo-streak-pill" id="solo-hud-streak">🔥 0x Streak</div>
+            <div class="solo-acc-box">
+              <div class="solo-acc-stats"><span style="color:var(--emerald);" id="solo-hud-correct">✓ 0 Correct</span><span style="color:var(--coral);" id="solo-hud-wrong">✕ 0 Wrong</span></div>
+              <div class="solo-acc-track"><div class="solo-acc-fill" id="solo-hud-acc-fill"></div></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- FINAL RESULTS -->
+    <section id="screen-results" class="screen">
+      <div class="card results-layout">
+        <div class="title-forged" style="font-size:clamp(2rem,4.6dvh,3.4rem);">ARENA CHAMPIONS</div>
+        <div class="podium" id="podium"></div>
+        <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-emerald btn-sm" onclick="exportResultsCSV()">Export CSV (Excel)</button>
+          <button class="btn btn-violet btn-sm" id="replay-missed-btn" onclick="replayMissed()">Replay Missed Only</button>
+          <button class="btn btn-gold btn-sm" onclick="goHome()">Back to Hub</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Rank</th><th>Hero</th><th>Player</th><th>Correct</th><th>Wrong</th><th>Total</th></tr></thead>
+            <tbody id="results-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- STUDENT JOIN -->
+    <section id="screen-student-join" class="screen">
+      <div class="card" style="max-width:480px;margin:auto;width:100%;max-height:100%;overflow-y:auto;">
+        <h2 style="margin-bottom:10px;">Join BoltQuiz Arena</h2>
+        <label>Room Code</label>
+        <input id="s-code" maxlength="6" placeholder="e.g., BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
+        <label>Your Name (or Seat # + Name)</label>
+        <input id="s-name" placeholder="e.g., 12 Mia" />
+        <label>Choose Your Hero</label>
+        <div class="avatar-grid" id="avatar-picker"></div>
+        <button class="btn btn-gold" style="width:100%;" onclick="joinAsStudent()">Enter Arena</button>
+        <p id="s-join-msg" style="color:var(--gold);margin-top:8px;text-align:center;font-weight:800;"></p>
+      </div>
+    </section>
+
+    <!-- STUDENT PLAY -->
+    <section id="screen-student-play" class="screen">
+      <div class="card" id="student-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0;">
+          <div id="s-profile" style="font-weight:900;display:flex;align-items:center;gap:8px;"></div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="badge" id="s-loop-badge" style="display:none;background:rgba(0,229,255,0.2);border-color:var(--cyan);color:var(--cyan);">Loop 1</span>
+            <div class="badge" id="s-score-badge">0 pts</div>
+          </div>
+        </div>
+        <h2 id="s-prompt" class="qa-font">Waiting for teacher...</h2>
+        <div id="s-scramble-slots" class="scramble-slots" style="display:none;"></div>
+        <div id="s-scramble-tiles" class="scramble-tiles" style="display:none;"></div>
+        <div id="s-controls"></div>
+        <div class="powerup-bar" id="s-powerup-unlock" style="display:none;">
+          <button class="btn btn-gold btn-sm" id="s-double-btn" style="display:none;" onclick="activateStudentDouble()">⚡ Use 2x Strike Next</button>
+          <button class="btn btn-emerald btn-sm" id="s-shield-btn" style="display:none;" onclick="activateStudentShield()">🛡 Use Shield Next</button>
+        </div>
+        <p id="s-feedback" style="font-weight:900;font-size:clamp(1rem,2.4dvh,1.25rem);min-height:26px;flex-shrink:0;"></p>
+      </div>
+    </section>
+
+    <!-- TEACHER REMOTE -->
+    <section id="screen-remote-join" class="screen">
+      <div class="card" style="max-width:420px;margin:auto;width:100%;text-align:center;">
+        <h2 style="margin-bottom:8px;">Teacher Remote</h2>
+        <label>Room Code</label>
+        <input id="r-code" maxlength="6" placeholder="BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
+        <button class="btn btn-violet" style="width:100%;" onclick="connectRemote()">Connect Remote</button>
+        <p id="r-status" style="margin-top:8px;color:var(--muted);"></p>
+        <div id="r-pad" style="display:none;margin-top:12px;flex-direction:column;gap:8px;">
+          <button class="btn btn-gold" onclick="sendRemote('start')">Start Game</button>
+          <button class="btn" onclick="sendRemote('freeze')">+5s Freeze</button>
+          <button class="btn btn-ghost" onclick="sendRemote('pause')">Pause / Resume</button>
+          <button class="btn btn-violet" onclick="sendRemote('reveal')">Learning Time</button>
+          <button class="btn btn-emerald" onclick="sendRemote('next')">Next Question</button>
+          <button class="btn btn-coral" onclick="sendRemote('end')">End Game</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer teacher-only">BoltQuiz Arena • Created by Teacher Mikee • Shortcuts: Space Pause | L Learn | Right Next | M Mute</footer>
+</div>
+
+<!-- EDITABLE IMPORT PREVIEW MODAL -->
+<div class="modal-backdrop" id="modal-import-preview">
+  <div class="card modal-box" style="max-width:640px;">
+    <h2 style="color:var(--gold);margin-bottom:6px;">Preview & Edit Imported Questions</h2>
+    <p id="preview-summary" style="font-size:0.86rem;color:var(--cyan);margin-bottom:8px;"></p>
+    <div class="import-preview-list" id="import-preview-list"></div>
+    <div style="display:flex;gap:10px;margin-top:10px;">
+      <button class="btn btn-ghost" style="flex:1;" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-emerald" style="flex:1;" onclick="commitImportedQuestions()">Import Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME SETTINGS MODAL -->
+<div class="modal-backdrop" id="modal-settings">
+  <div class="card modal-box">
+    <div class="settings-hero-badge" id="set-badge">ARENA CONFIG</div>
+    <h2 id="set-title" style="margin-bottom:12px;font-size:1.6rem;">Game Settings</h2>
+    <div id="set-pacing-wrap" style="display:none;">
+      <label>Classroom Pacing Mode</label>
+      <div class="pacing-grid">
+        <button class="preset-pill active" id="pace-wait-btn" onclick="pickPacingMode('wait')">Wait for Me<br><small style="font-weight:600;opacity:0.85;">Teacher clicks Next</small></button>
+        <button class="preset-pill" id="pace-ind-btn" onclick="pickPacingMode('independent')">Independent Gaming<br><small style="font-weight:600;opacity:0.85;">Self-paced sprint</small></button>
       </div>
     </div>
-  </div>
-
-  <!-- REJOIN QR MODAL -->
-  <div class="modal-backdrop" id="modal-rejoin">
-    <div class="card modal-box">
-      <h2 style="margin-bottom:6px;color:var(--cyan);">Scan to Rejoin Match</h2>
-      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px;">Disconnected? Scan this QR code to jump right back in!</p>
-      <div class="qr-large" id="qr-rejoin-modal" style="display:inline-flex;margin:0 auto 10px;"></div>
-      <div class="room-code-box" id="modal-rejoin-code" style="display:inline-block;margin-bottom:12px;">----</div><br>
-      <button class="btn btn-coral btn-sm" onclick="closeModals()">Close</button>
+    <label id="set-time-label">Seconds per Question</label>
+    <div class="preset-grid" id="time-presets"></div>
+    <div id="set-team-wrap" style="display:none;">
+      <label>Number of Teams</label>
+      <div class="team-pick-grid" id="team-presets">
+        <button class="preset-pill active" onclick="pickTeamPreset(2,this)">2 Teams</button>
+        <button class="preset-pill" onclick="pickTeamPreset(3,this)">3 Teams</button>
+        <button class="preset-pill" onclick="pickTeamPreset(4,this)">4 Teams</button>
+      </div>
+    </div>
+    <div class="toggle-row"><span>Enable Power-Ups (2x, Shield, +5s)</span><label class="switch"><input type="checkbox" id="set-powerups" checked><span class="slider"></span></label></div>
+    <div class="toggle-row"><span>Second Chance (1 Extra Try)</span><label class="switch"><input type="checkbox" id="set-retry" checked><span class="slider"></span></label></div>
+    <div class="toggle-row" id="set-autoreveal-row"><span>Auto Learning Time when all answer</span><label class="switch"><input type="checkbox" id="set-autoreveal" checked><span class="slider"></span></label></div>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="btn btn-ghost" style="flex:1;" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-gold" style="flex:1;" onclick="launchSelectedMode()">Launch Arena!</button>
     </div>
   </div>
+</div>
 
-  <!-- REMOTE QR MODAL -->
-  <div class="modal-backdrop" id="modal-remote">
-    <div class="card modal-box">
-      <h2 style="margin-bottom:8px;">Teacher Remote QR</h2>
-      <p style="font-size:0.86rem;color:var(--muted);margin-bottom:10px;">Scan with your phone to control Start, Pause, Learn, Next & End.</p>
-      <div class="qr-large" id="qr-remote" style="display:inline-flex;margin:0 auto 10px;"></div>
-      <div style="font-weight:900;color:var(--gold);margin-bottom:10px;" id="modal-remote-code"></div>
-      <button class="btn btn-coral btn-sm" onclick="closeModals()">Close</button>
-    </div>
+<!-- REJOIN QR MODAL -->
+<div class="modal-backdrop" id="modal-rejoin">
+  <div class="card modal-box">
+    <h2 style="margin-bottom:6px;color:var(--cyan);">Scan to Rejoin Match</h2>
+    <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px;">Disconnected? Scan this QR code to jump right back in!</p>
+    <div class="qr-large" id="qr-rejoin-modal" style="display:inline-flex;margin:0 auto 10px;"></div>
+    <div class="room-code-box" id="modal-rejoin-code" style="display:inline-block;margin-bottom:12px;">----</div><br>
+    <button class="btn btn-coral btn-sm" onclick="closeModals()">Close</button>
   </div>
+</div>
 
-  <!-- COLD CALL MODAL -->
-  <div class="modal-backdrop" id="modal-pick">
-    <div class="card modal-box">
-      <h2 style="color:var(--gold);margin-bottom:10px;">Random Hero Pick!</h2>
-      <div id="pick-avatar" style="width:96px;height:96px;margin:0 auto 10px;"></div>
-      <div id="pick-name" style="font-size:2rem;font-weight:900;margin-bottom:14px;"></div>
-      <button class="btn btn-gold btn-sm" onclick="closeModals()">Awesome!</button>
-    </div>
+<!-- REMOTE QR MODAL -->
+<div class="modal-backdrop" id="modal-remote">
+  <div class="card modal-box">
+    <h2 style="margin-bottom:8px;">Teacher Remote QR</h2>
+    <p style="font-size:0.86rem;color:var(--muted);margin-bottom:10px;">Scan with your phone to control Start, Pause, Learn, Next & End.</p>
+    <div class="qr-large" id="qr-remote" style="display:inline-flex;margin:0 auto 10px;"></div>
+    <div style="font-weight:900;color:var(--gold);margin-bottom:10px;" id="modal-remote-code"></div>
+    <button class="btn btn-coral btn-sm" onclick="closeModals()">Close</button>
   </div>
+</div>
+
+<!-- COLD CALL MODAL -->
+<div class="modal-backdrop" id="modal-pick">
+  <div class="card modal-box">
+    <h2 style="color:var(--gold);margin-bottom:10px;">Random Hero Pick!</h2>
+    <div id="pick-avatar" style="width:96px;height:96px;margin:0 auto 10px;"></div>
+    <div id="pick-name" style="font-size:2rem;font-weight:900;margin-bottom:14px;"></div>
+    <button class="btn btn-gold btn-sm" onclick="closeModals()">Awesome!</button>
+  </div>
+</div>
 
 <script>
 // === PEERJS CONFIG (Apple / Android Wi-Fi Fix with TURN over HTTPS 443) ===
@@ -465,7 +486,7 @@ const PEER_CONFIG = {
   }
 };
 
-// === SCREEN WAKE LOCK ===
+// === SCREEN WAKE LOCK (Prevents Host Tab Sleeping) ===
 let wakeLock = null;
 async function requestHostWakeLock() {
   try {
@@ -534,12 +555,10 @@ const DEFAULT_DECK = [
 ];
 let deck = JSON.parse(localStorage.getItem('boltquiz_deck')||'null') || JSON.parse(JSON.stringify(DEFAULT_DECK));
 let activeDeck=deck, missedQuestions=[], qOutcomes=[], pendingImport=[];
-let gameMode='live', pendingMode='live', pacingMode='wait', selectedTime=20, selectedTotalMin=5, selectedTeams=2;
-let powerupsOn=true, retryOn=true, shuffleChoicesOn=true, autoRevealOn=true;
+let gameMode='live', pendingMode='live', pacingMode='wait', selectedTime=20, selectedTotalMin=5, selectedTeams=2, powerupsOn=true, retryOn=true, autoRevealOn=true;
 let peer=null, roomCode='', hostConns={}, players={}, currentQ=-1, qTimer=null, timeLeft=20, maxTime=20, paused=false, phase='lobby', answersThisQ={}, triesThisQ={}, pendingResults={};
 let soloDoubleArmed=false, soloShieldArmed=false, teamTurnIdx=0, teamList=[];
-let studentConn=null, studentHeartbeat=null, studentRoomCode='', remoteConn=null, remotePeer=null, remoteHeartbeat=null, remoteRoomCode='';
-let myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
+let studentConn=null, studentHeartbeat=null, studentRoomCode='', remoteConn=null, myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
 let hostScrambleWord=[], hostScramblePicked=[], studentScrambleWord=[], studentScramblePicked=[];
 let botSprintTimer=null;
 
@@ -552,20 +571,18 @@ function showScreen(id){
   if(id==='builder')renderDeck();
   if(id==='student-join')prefillSavedStudent();
 }
-function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);clearInterval(studentHeartbeat);clearInterval(remoteHeartbeat);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
+function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);clearInterval(studentHeartbeat);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
 function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m.classList.remove('open'));}
 
 function formatMMSS(sec){const s=Math.max(0,sec);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
 function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function getAnswerLabel(q, val){
-  if(!q || val===undefined || val===null || val==='') return '';
-  if((q.type==='mc'||q.type==='tf') && Array.isArray(q.options)){
-    const idx = parseInt(val, 10);
-    if(!isNaN(idx) && q.options[idx] !== undefined) return q.options[idx];
+function getCorrectAnswerLabel(q){
+  if(!q)return '';
+  if((q.type==='mc'||q.type==='tf')&&Array.isArray(q.options)&&q.options[parseInt(q.answer)]!==undefined){
+    return q.options[parseInt(q.answer)];
   }
-  return String(val);
+  return q.answer ? String(q.answer) : '';
 }
-function getCorrectAnswerLabel(q){ return getAnswerLabel(q, q?.answer); }
 
 function renderProgressDots(){
   const strip=document.getElementById('h-q-dots');if(!strip)return;
@@ -596,7 +613,6 @@ function openSettings(mode){
   document.getElementById('set-title').textContent=mode==='solo'?'Solo Strike Settings':mode==='team'?'Team Battle Settings':'Live Arena Settings';
   document.getElementById('set-team-wrap').style.display=mode==='team'?'block':'none';
   document.getElementById('set-pacing-wrap').style.display=mode==='live'?'block':'none';
-  document.getElementById('set-shuffle-row').style.display=mode==='live'?'flex':'none';
   if(mode!=='live')pacingMode='wait';
   pickPacingMode(pacingMode);
   document.getElementById('modal-settings').classList.add('open');
@@ -616,7 +632,6 @@ function pickTeamPreset(n,el){selectedTeams=n;document.querySelectorAll('#team-p
 function launchSelectedMode(){
   powerupsOn=document.getElementById('set-powerups').checked;
   retryOn=document.getElementById('set-retry').checked;
-  shuffleChoicesOn=document.getElementById('set-shuffle').checked;
   autoRevealOn=document.getElementById('set-autoreveal').checked;
   closeModals();activeDeck=deck;missedQuestions=[];qOutcomes=[];
   if(pendingMode==='solo')startSoloMode();
@@ -639,7 +654,7 @@ function studentUnpickTile(pos){studentScramblePicked.splice(pos,1);renderScramb
 function clearStudentScramble(){studentScramblePicked=[];renderScrambleUI(studentScrambleWord,studentScramblePicked,'s-scramble-slots','s-scramble-tiles','studentPickTile','studentUnpickTile');}
 function submitStudentScramble(){submitStudentAnswer(studentScramblePicked.map(p=>p.ch).join('').toLowerCase());}
 
-// === BUILDER & DEEP TWO-PASS SMART IMPORT ===
+// === BUILDER & TWO-PASS SMART IMPORT ===
 function toggleBuilderFields(){const t=document.getElementById('b-type').value;document.getElementById('b-mc-fields').style.display=t==='mc'?'block':'none';document.getElementById('b-tf-fields').style.display=t==='tf'?'block':'none';document.getElementById('b-scramble-fields').style.display=t==='scramble'?'block':'none';document.getElementById('b-short-fields').style.display=t==='short'?'block':'none';}
 function handleBuilderImage(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(f);}
 window.addEventListener('paste',e=>{if(!document.getElementById('screen-builder').classList.contains('active'))return;const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(item){const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(item.getAsFile());}});
@@ -670,8 +685,8 @@ function normalizeAnswerCell(val, options = []) {
     if (options.length === 0 || idx < options.length) return idx;
   }
   if (/^[1-4]$/.test(s) && options.length >= parseInt(s, 10)) return parseInt(s, 10) - 1;
-  if (/^true$/i.test(s) || /^t$/i.test(s) || /^yes$/i.test(s)) return 0;
-  if (/^false$/i.test(s) || /^f$/i.test(s) || /^no$/i.test(s)) return 1;
+  if (/^true$/i.test(s)) return 0;
+  if (/^false$/i.test(s)) return 1;
   const lower = s.toLowerCase();
   const exactIdx = options.findIndex(o => String(o).trim().toLowerCase() === lower);
   if (exactIdx >= 0) return exactIdx;
@@ -686,7 +701,7 @@ function extractGlobalAnswerKey(raw) {
   if (!keyHeader) return { body: raw, keyMap };
   const body = raw.slice(0, keyHeader.index).trim();
   const keyBlock = keyHeader[1];
-  const pairRegex = /(?:Q(?:uestion)?\s*)?(\d+)\s*[\.\)\:\-]\s*([A-D](?:\b|[\.\)])|True|False|Yes|No|[TF]\b|[1-4]\b|[^\r\n,;]+)/gi;
+  const pairRegex = /(?:Q(?:uestion)?\s*)?(\d+)\s*[\.\)\:\-]\s*([A-D](?:\b|[\.\)])|True|False|[1-4]\b|[^\r\n,;]+)/gi;
   let m;
   while ((m = pairRegex.exec(keyBlock)) !== null) {
     const qNum = parseInt(m[1], 10);
@@ -730,12 +745,9 @@ function parseTableRows(rows) {
     }
     if (!text) continue;
     if (!['mc', 'tf', 'scramble', 'short'].includes(type)) {
-      const hasTFOpts = options.length === 2 && options.every(o => /^(true|false|yes|no|t|f)$/i.test(o));
-      const looksTF = /\b(true\s+or\s+false|t\s*\/\s*f|yes\s+or\s+no)\b/i.test(text) || /^(true|false|t|f)$/i.test(String(ansRaw).trim());
-      const looksScramble = /\b(unscramble|unjumble|scramble|jumbled|rearrange|anagram|letters\s*[:\-])\b/i.test(text) || /\b[a-z]\s*[-\/]\s*[a-z]\s*[-\/]\s*[a-z]/i.test(text);
-      if (hasTFOpts || (looksTF && options.length === 0)) type = 'tf';
+      if (options.length === 2 && options.every(o => /^(true|false)$/i.test(o))) type = 'tf';
       else if (options.length >= 2) type = 'mc';
-      else if (looksScramble) type = 'scramble';
+      else if (/unscramble|unjumble|scramble|jumbled/i.test(text)) type = 'scramble';
       else type = 'short';
     }
     if (type === 'tf' && options.length < 2) options = ['True', 'False'];
@@ -782,46 +794,16 @@ function parseSmartQuizText(raw) {
     }
   }
   flush();
-
-  // Pass 2: Deep type inspection, comprehension & answer alignment
   return out.map((q, idx) => {
     const qNumber = q.qNum || (idx + 1);
     let rawAns = q.answer;
-    if ((rawAns === null || rawAns === undefined || rawAns === '') && keyMap[qNumber] !== undefined) {
-      rawAns = keyMap[qNumber];
-    }
-
-    const text = q.text || '';
-    const hasTFOptions = q.options.length === 2 && q.options.every(o => /^(true|false|yes|no|t|f)$/i.test(o.trim()));
-    const looksTFByPrompt = /\b(true\s+or\s+false|t\s*\/\s*f|yes\s+or\s+no)\b/i.test(text) || /^(true|false|t|f)$/i.test(String(rawAns || '').trim());
-    const looksScramble = /\b(unscramble|unjumble|scramble|jumbled|rearrange\s+(?:the\s+)?letters|put\s+the\s+letters\s+in\s+order|letters\s*[:\-]|anagram)\b/i.test(text)
-      || /\b[a-z]\s*[-\/]\s*[a-z]\s*[-\/]\s*[a-z]/i.test(text);
-
-    if (hasTFOptions || (looksTFByPrompt && q.options.length === 0)) {
-      q.type = 'tf';
-      q.options = q.options.length === 2 ? q.options : ['True', 'False'];
-      const ansStr = String(rawAns || '').trim().toLowerCase();
-      if (/^(t|true|yes|0|a|1)$/.test(ansStr)) q.answer = 0;
-      else if (/^(f|false|no|1|b|2)$/.test(ansStr)) q.answer = 1;
-      else q.answer = normalizeAnswerCell(rawAns, q.options);
-    } else if (q.options.length >= 2) {
-      q.type = 'mc';
-      q.options = q.options.slice(0, 4);
-      q.answer = normalizeAnswerCell(rawAns, q.options);
-    } else if (looksScramble) {
-      q.type = 'scramble';
-      let target = String(rawAns || '').trim();
-      if (!target) {
-        const m = text.match(/\(([a-zA-Z]{2,})\)\s*$/);
-        if (m) target = m[1];
-      }
-      q.answer = target.toLowerCase();
-      q.options = [];
-    } else {
-      q.type = 'short';
-      q.answer = String(rawAns || '').trim();
-      q.options = [];
-    }
+    if ((rawAns === null || rawAns === undefined || rawAns === '') && keyMap[qNumber] !== undefined) rawAns = keyMap[qNumber];
+    const hasTF = q.options.length === 2 && q.options.every(o => /^(true|false)$/i.test(o));
+    const looksScramble = /unscramble|unjumble|scramble|rearrange\s+the\s+letters|jumbled/i.test(q.text);
+    if (hasTF) { q.type = 'tf'; q.answer = normalizeAnswerCell(rawAns, q.options); }
+    else if (q.options.length >= 2) { q.type = 'mc'; q.options = q.options.slice(0, 4); q.answer = normalizeAnswerCell(rawAns, q.options); }
+    else if (looksScramble) { q.type = 'scramble'; q.answer = String(rawAns || '').trim().toLowerCase(); }
+    else { q.type = 'short'; q.answer = String(rawAns || '').trim(); }
     return q;
   });
 }
@@ -992,23 +974,12 @@ function startHostSession() {
   }
 }
 
-function shuffleWord(w){const s=String(w).toLowerCase();let out=s.split('').sort(()=>Math.random()-0.5).join('');if(out===s&&s.length>1)out=s.split('').reverse().join('');return out;}
-function publicQ(q){return{type:q.type,text:q.text,options:q.options,scrambled:q.type==='scramble'?shuffleWord(q.answer):''};}
-function publicQForStudent(q){
-  if(shuffleChoicesOn && q.type==='mc' && Array.isArray(q.options) && q.options.length>1){
-    const indices=shuffleArray(q.options.map((_,i)=>i));
-    return {type:q.type,text:q.text,options:indices.map(i=>q.options[i]),optMap:indices,scrambled:''};
-  }
-  return publicQ(q);
-}
-
-// Shuffle from Loop 1 in Independent Sprint
-function initIndependentStateForPlayer(p){p.indDeck=shuffleArray(activeDeck.map((_,i)=>i));p.indPos=0;p.indLoop=1;p.indTries=0;p.answered=p.answered||0;}
+function initIndependentStateForPlayer(p){p.indDeck=activeDeck.map((_,i)=>i);p.indPos=0;p.indLoop=1;p.indTries=0;p.answered=p.answered||0;}
 function sendNextIndependentQ(conn,p){
   if(!p.indDeck||p.indDeck.length===0)initIndependentStateForPlayer(p);
   if(p.indPos>=p.indDeck.length){p.indDeck=shuffleArray(activeDeck.map((_,i)=>i));p.indPos=0;p.indLoop=(p.indLoop||1)+1;}
   const qIdx=p.indDeck[p.indPos];p.curQIdx=qIdx;p.indTries=0;
-  conn.send({type:'question',q:publicQForStudent(activeDeck[qIdx]),pacing:'independent',loop:p.indLoop,qPos:p.indPos+1,qTotal:p.indDeck.length});
+  conn.send({type:'question',q:publicQ(activeDeck[qIdx]),pacing:'independent',loop:p.indLoop,qPos:p.indPos+1,qTotal:p.indDeck.length});
 }
 
 function handleHostMessage(conn,msg){
@@ -1020,7 +991,7 @@ function handleHostMessage(conn,msg){
     else{players[conn.peer]={id:conn.peer,name:msg.name,avatar:msg.avatar,score:0,correct:0,wrong:0,streak:0,answered:0};}
     const p=players[conn.peer];sfx.join();renderLobbyPlayers();
     conn.send({type:'joined',score:p.score,rejoined:!!ex});
-    if(phase==='question'){if(pacingMode==='independent')sendNextIndependentQ(conn,p);else conn.send({type:'question',q:publicQForStudent(activeDeck[currentQ]),pacing:'wait'});}
+    if(phase==='question'){if(pacingMode==='independent')sendNextIndependentQ(conn,p);else conn.send({type:'question',q:publicQ(activeDeck[currentQ]),pacing:'wait'});}
     else if(phase==='ended'){const sorted=Object.values(players).sort((a,b)=>b.score-a.score);conn.send({type:'ended',rank:sorted.findIndex(x=>x.id===p.id)+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});}
   }else if(msg.type==='answer'&&phase==='question'){
     if(pacingMode==='independent')recordIndependentAnswer(conn,conn.peer,msg.value,msg.doublePts,msg.shield,false);
@@ -1047,13 +1018,16 @@ function recordIndependentAnswer(conn,id,val,doublePts,shield,isSkip){
   }
   if(retryOn&&p.indTries===1&&q.type!=='short'){conn.send({type:'result',correct:false,retry:true,streak:p.streak,score:p.score,earned:0,autoNext:false});return;}
   p.wrong++;p.answered++;if(!shield)p.streak=0;if(!missedQuestions.includes(q))missedQuestions.push(q);p.indPos++;
-  conn.send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,pickedAnswer:getAnswerLabel(q,val),correctAnswer:getCorrectAnswerLabel(q),autoNext:true});
+  conn.send({type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,correctAnswer:getCorrectAnswerLabel(q),autoNext:true});
   renderLeaderboard();setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},1050);
 }
 
 function kickPlayer(id){delete players[id];if(hostConns[id]){hostConns[id].close();delete hostConns[id];}renderLobbyPlayers();}
 function renderLobbyPlayers(){const list=Object.values(players);document.getElementById('joined-count').textContent=list.length;document.getElementById('joined-list').innerHTML=list.map(p=>`<div class="player-chip"><span style="width:28px;height:28px;display:inline-block;">${AVATARS[p.avatar]?.svg||''}</span>${p.name}<button class="kick-btn" onclick="kickPlayer('${p.id}')">X</button></div>`).join('');}
 function addDemoBot(){const id='bot-'+Math.random().toString(36).slice(2,6),names=['12 Mia','05 Leo','18 Kai','03 Chloe','21 Ethan','09 Hana','14 Noah','07 Ruby'];players[id]={id,name:names[Math.floor(Math.random()*names.length)],avatar:Math.floor(Math.random()*AVATARS.length),score:0,correct:0,wrong:0,streak:0,answered:0};sfx.join();renderLobbyPlayers();}
+function broadcast(p){Object.values(hostConns).forEach(c=>{try{c.send(p);}catch{}});}
+function shuffleWord(w){const s=String(w).toLowerCase();let out=s.split('').sort(()=>Math.random()-0.5).join('');if(out===s&&s.length>1)out=s.split('').reverse().join('');return out;}
+function publicQ(q){return{type:q.type,text:q.text,options:q.options,scrambled:q.type==='scramble'?shuffleWord(q.answer):''};}
 
 function startLiveQuiz(){if(!activeDeck.length)return alert('Add a question first!');if(pacingMode==='independent')startIndependentSprint();else{currentQ=-1;qOutcomes=[];nextQuestion();}}
 
@@ -1063,7 +1037,7 @@ function startIndependentSprint(){
   document.getElementById('h-ring-wrap').style.display='none';document.getElementById('h-learn-btn').style.display='none';document.getElementById('h-next-btn').style.display='none';document.getElementById('h-read-btn').style.display='none';
   document.getElementById('h-q-img').style.display='none';document.getElementById('h-scramble-area').style.display='none';document.getElementById('h-short-results').style.display='none';
   document.getElementById('h-options').innerHTML='';document.getElementById('h-options').style.display='none';document.getElementById('h-retry-msg').textContent='';
-  document.getElementById('h-q-text').innerHTML='⚡ Independent Sprint Active!<br><span style="font-size:0.55em;color:var(--cyan);">Answer on your device — shuffled for every hero!</span>';
+  document.getElementById('h-q-text').innerHTML='⚡ Independent Sprint Active!<br><span style="font-size:0.55em;color:var(--cyan);">Answer on your device — deck reshuffles when finished!</span>';
   renderProgressDots();updateSidebarMode();showScreen('host-game');
   Object.values(players).forEach(p=>{initIndependentStateForPlayer(p);if(hostConns[p.id])sendNextIndependentQ(hostConns[p.id],p);});
   renderLeaderboard();updateTimerUI();startBGM(128);
@@ -1090,10 +1064,7 @@ function nextQuestion(){
   else if(q.type==='short'){optBox.style.display='none';srBox.style.display='block';srBox.innerHTML='<p style="color:var(--muted);">Waiting for short responses...</p>';}
   else{optBox.style.display='grid';optBox.innerHTML=q.options.map((o,i)=>`<button class="opt-btn opt-${i}" id="h-opt-${i}" onclick="onScreenAnswer(${i})"><span>${['▲','◆','●','■'][i]}</span><span class="opt-text">${o}</span><div class="bar-fill" id="h-bar-${i}" style="width:0%"></div></button>`).join('');}
   showScreen('host-game');renderLeaderboard();updateTimerUI();updateAnswerRing();
-  if(gameMode==='live'){
-    Object.values(hostConns).forEach(conn=>{try{conn.send({type:'question',q:publicQForStudent(q),pacing:'wait'});}catch{}});
-    Object.values(players).filter(p=>p.id.startsWith('bot-')).forEach(b=>{setTimeout(()=>{if(phase==='question'&&q.type!=='short')recordAnswer(b.id,Math.floor(Math.random()*(q.options.length||2)),false,false);},1200+Math.random()*3000);});
-  }
+  if(gameMode==='live'){broadcast({type:'question',q:pq,pacing:'wait'});Object.values(players).filter(p=>p.id.startsWith('bot-')).forEach(b=>{setTimeout(()=>{if(phase==='question'&&q.type!=='short')recordAnswer(b.id,Math.floor(Math.random()*(q.options.length||2)),false,false);},1200+Math.random()*3000);});}
   startBGM(128);
   qTimer=setInterval(()=>{if(paused)return;timeLeft--;updateTimerUI();if(timeLeft===5)startBGM(148);if(timeLeft<=5&&timeLeft>0)sfx.tick();if(timeLeft<=0)revealLearningTime();},1000);
 }
@@ -1134,7 +1105,7 @@ function recordAnswer(id,val,doublePts,shield){
   answersThisQ[id]=val;p.wrong++;p.answered++;if(!shield)p.streak=0;if(gameMode!=='live')qOutcomes[currentQ]='wrong';
   if(!missedQuestions.includes(q))missedQuestions.push(q);
   if(gameMode==='live'){
-    pendingResults[id]={type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,pickedAnswer:getAnswerLabel(q,val),correctAnswer:getCorrectAnswerLabel(q)};
+    pendingResults[id]={type:'result',correct:false,retry:false,streak:p.streak,score:p.score,earned:0,correctAnswer:getCorrectAnswerLabel(q)};
     if(hostConns[id])hostConns[id].send({type:'locked'});
   }else{
     sfx.wrong();animateCard('host-stage-card','wrong-flash');document.getElementById('h-retry-msg').textContent='';
@@ -1187,7 +1158,11 @@ function startStudentHeartbeat(code) {
 function connectStudentPeer(code, isSilentReconnect = false) {
   const msgEl = document.getElementById('s-join-msg');
   if (!isSilentReconnect) msgEl.textContent = `Connecting to ${code}...`;
-  if (window._studentPeer && !window._studentPeer.destroyed) { try { window._studentPeer.destroy(); } catch {} }
+
+  if (window._studentPeer && !window._studentPeer.destroyed) {
+    try { window._studentPeer.destroy(); } catch {}
+  }
+
   const sp = new Peer(undefined, PEER_CONFIG);
   window._studentPeer = sp;
   let attempts = 0, connected = false;
@@ -1197,6 +1172,7 @@ function connectStudentPeer(code, isSilentReconnect = false) {
     if (connected || sp.destroyed) return;
     attempts++;
     studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true, serialization: 'json' });
+
     const timeout = setTimeout(() => {
       if (!connected && attempts < maxAttempts) {
         if (!isSilentReconnect) msgEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
@@ -1204,15 +1180,26 @@ function connectStudentPeer(code, isSilentReconnect = false) {
         tryConnect();
       }
     }, 3500);
+
     studentConn.on('open', () => {
-      clearTimeout(timeout); connected = true; studentRoomCode = code; msgEl.textContent = '';
+      clearTimeout(timeout);
+      connected = true;
+      studentRoomCode = code;
+      msgEl.textContent = '';
       studentConn.send({ type: 'join', name: myName, avatar: myAvatar });
-      document.getElementById('s-profile').innerHTML = `<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
-      showScreen('student-play'); startStudentHeartbeat(code);
+      document.getElementById('s-profile').innerHTML =
+        `<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
+      showScreen('student-play');
+      startStudentHeartbeat(code);
     });
+
     studentConn.on('data', handleStudentData);
-    studentConn.on('error', () => { clearTimeout(timeout); if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200); });
+    studentConn.on('error', () => {
+      clearTimeout(timeout);
+      if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200);
+    });
   };
+
   sp.on('open', tryConnect);
   sp.on('error', (err) => {
     if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
@@ -1228,7 +1215,9 @@ function connectStudentPeer(code, isSilentReconnect = false) {
 
 function joinAsStudent() {
   initAudio();
-  if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  if (document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
   const code = document.getElementById('s-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   myName = document.getElementById('s-name').value.trim() || 'Hero';
   if (!code) { document.getElementById('s-join-msg').textContent = 'Enter the Room Code!'; return; }
@@ -1248,7 +1237,9 @@ function renderStudentControls(q){
 
 function handleStudentData(msg){
   if(msg.type==='pong') return;
-  const puWrap=document.getElementById('s-powerup-unlock'),dBtn=document.getElementById('s-double-btn'),sBtn=document.getElementById('s-shield-btn');
+  const puWrap=document.getElementById('s-powerup-unlock');
+  const dBtn=document.getElementById('s-double-btn');
+  const sBtn=document.getElementById('s-shield-btn');
 
   if(msg.type==='joined'){
     document.getElementById('s-score-badge').textContent=(msg.score||0)+' pts';
@@ -1273,7 +1264,7 @@ function handleStudentData(msg){
     document.getElementById('s-feedback').textContent='';
     const box=document.getElementById('s-controls');
     if(msg.skipped){
-      box.innerHTML=`<div class="standing-card" style="padding:28px;"><div style="font-size:clamp(1.8rem,5dvh,2.8rem);font-weight:900;color:var(--muted);">SKIPPED</div><div style="font-size:clamp(1.3rem,3.5dvh,2rem);font-weight:900;color:#fff;margin-top:8px;">+0 pts</div>${msg.correctAnswer?`<div class="qa-font" style="margin-top:10px;color:var(--cyan);font-weight:800;">Answer: ${msg.correctAnswer}</div>`:''}</div>`;
+      box.innerHTML=`<div class="standing-card" style="padding:28px;"><div style="font-size:clamp(1.8rem,5dvh,2.8rem);font-weight:900;color:var(--muted);">SKIPPED</div><div style="font-size:clamp(1.3rem,3.5dvh,2rem);font-weight:900;color:#fff;margin-top:8px;">+0 pts</div>${msg.correctAnswer?`<div style="margin-top:10px;color:var(--cyan);font-weight:800;">Answer: ${msg.correctAnswer}</div>`:''}</div>`;
     }else if(msg.correct){
       sfx.correct(msg.streak);animateCard('student-card','strike-pop');
       const gained=msg.earned||1000;
@@ -1290,7 +1281,7 @@ function handleStudentData(msg){
       if(lastStudentQ)renderStudentControls(lastStudentQ);
     }else{
       sfx.wrong();animateCard('student-card','wrong-flash');
-      box.innerHTML=`<div class="standing-card" style="padding:28px;border:3px solid var(--coral);background:rgba(255,71,87,0.16);"><div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--coral);">${msg.timedOut ? '⏰ TIME\'S UP' : '❌ NOT QUITE'}</div><div style="font-size:clamp(2.2rem,7dvh,3.8rem);font-weight:900;color:#fff;margin:10px 0;">+0 pts</div>${msg.pickedAnswer?`<div class="qa-font" style="font-size:clamp(0.95rem,2.4dvh,1.15rem);font-weight:700;color:#fda4af;margin-bottom:4px;">You picked: ${msg.pickedAnswer}</div>`:''}${msg.correctAnswer?`<div class="qa-font" style="font-size:clamp(1.05rem,2.8dvh,1.35rem);font-weight:800;color:var(--emerald);margin-bottom:6px;">Correct Answer: ${msg.correctAnswer}</div>`:''}<div style="font-size:clamp(1rem,2.6dvh,1.25rem);font-weight:800;color:var(--muted);">Total: ${msg.score} pts</div></div>`;
+      box.innerHTML=`<div class="standing-card" style="padding:28px;border:3px solid var(--coral);background:rgba(255,71,87,0.16);"><div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--coral);">${msg.timedOut ? '⏰ TIME\'S UP' : '❌ NOT QUITE'}</div><div style="font-size:clamp(2.2rem,7dvh,3.8rem);font-weight:900;color:#fff;margin:10px 0;">+0 pts</div>${msg.correctAnswer?`<div style="font-size:clamp(1.05rem,2.8dvh,1.35rem);font-weight:800;color:var(--emerald);margin-bottom:6px;">Correct Answer: ${msg.correctAnswer}</div>`:''}<div style="font-size:clamp(1rem,2.6dvh,1.25rem);font-weight:800;color:var(--muted);">Total: ${msg.score} pts</div></div>`;
     }
   }else if(msg.type==='ended'){
     clearInterval(studentHeartbeat);sfx.win();burstConfetti(80);
@@ -1305,21 +1296,13 @@ function handleStudentData(msg){
 
 function activateStudentDouble(){myDoubleArmed=true;myPowerDouble=false;flashLightning();document.getElementById('s-double-btn').style.display='none';}
 function activateStudentShield(){myShieldArmed=true;myPowerShield=false;sfx.freeze();document.getElementById('s-shield-btn').style.display='none';}
-function submitStudentAnswer(val){
-  if(!studentConn)return;
-  initAudio();
-  let sendVal = val;
-  if(lastStudentQ && lastStudentQ.type==='mc' && Array.isArray(lastStudentQ.optMap)){
-    const origIdx = lastStudentQ.optMap[parseInt(val,10)];
-    if(origIdx !== undefined) sendVal = origIdx;
-  }
-  studentConn.send({type:'answer',value:sendVal,doublePts:myDoubleArmed,shield:myShieldArmed});
-  myDoubleArmed=false;myShieldArmed=false;
-  document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Locking in...</p>';
-}
+function submitStudentAnswer(val){if(!studentConn)return;initAudio();studentConn.send({type:'answer',value:val,doublePts:myDoubleArmed,shield:myShieldArmed});myDoubleArmed=false;myShieldArmed=false;document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Locking in...</p>';}
 function skipStudentQuestion(){if(!studentConn)return;studentConn.send({type:'skip'});document.getElementById('s-controls').innerHTML='<p style="color:var(--muted);font-weight:900;font-size:1.05rem;">Skipping...</p>';}
 
-// === TEACHER REMOTE (Apple / Android Wi-Fi Fix + Heartbeat Auto-Reconnect) ===
+let remotePeer = null;
+let remoteHeartbeat = null;
+let remoteRoomCode = '';
+
 function startRemoteHeartbeat(code) {
   clearInterval(remoteHeartbeat);
   remoteHeartbeat = setInterval(() => {
@@ -1333,21 +1316,37 @@ function startRemoteHeartbeat(code) {
 }
 
 function connectRemote(isSilentReconnect = false) {
-  const code = (isSilentReconnect ? remoteRoomCode : document.getElementById('r-code').value).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const code = (isSilentReconnect ? remoteRoomCode : document.getElementById('r-code').value)
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase();
   const statusEl = document.getElementById('r-status');
   const padEl = document.getElementById('r-pad');
-  if (!code) { statusEl.textContent = 'Enter the Room Code!'; return; }
+
+  if (!code) {
+    statusEl.textContent = 'Enter the Room Code!';
+    return;
+  }
+
   remoteRoomCode = code;
   if (!isSilentReconnect) statusEl.textContent = `Connecting to ${code}...`;
-  if (remotePeer && !remotePeer.destroyed) { try { remotePeer.destroy(); } catch {} }
+
+  if (remotePeer && !remotePeer.destroyed) {
+    try { remotePeer.destroy(); } catch {}
+  }
+
   remotePeer = new Peer(undefined, PEER_CONFIG);
-  let attempts = 0, connected = false;
+  let attempts = 0;
+  let connected = false;
   const maxAttempts = 4;
 
   const tryConnect = () => {
     if (connected || remotePeer.destroyed) return;
     attempts++;
-    remoteConn = remotePeer.connect('BOLTQUIZ-' + code, { reliable: true, serialization: 'json' });
+    remoteConn = remotePeer.connect('BOLTQUIZ-' + code, {
+      reliable: true,
+      serialization: 'json'
+    });
+
     const timeout = setTimeout(() => {
       if (!connected && attempts < maxAttempts) {
         if (!isSilentReconnect) statusEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
@@ -1355,20 +1354,28 @@ function connectRemote(isSilentReconnect = false) {
         tryConnect();
       }
     }, 3500);
+
     remoteConn.on('open', () => {
-      clearTimeout(timeout); connected = true;
+      clearTimeout(timeout);
+      connected = true;
       statusEl.textContent = 'Connected to ' + code;
       padEl.style.display = 'flex';
       startRemoteHeartbeat(code);
     });
+
     remoteConn.on('close', () => {
       connected = false;
       if (document.getElementById('screen-remote-join').classList.contains('active')) {
         statusEl.textContent = 'Connection dropped — reconnecting...';
       }
     });
-    remoteConn.on('error', () => { clearTimeout(timeout); if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200); });
+
+    remoteConn.on('error', () => {
+      clearTimeout(timeout);
+      if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200);
+    });
   };
+
   remotePeer.on('open', tryConnect);
   remotePeer.on('error', (err) => {
     if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
