@@ -464,14 +464,24 @@
 </div>
 
 <script>
-// === PEERJS CONFIG (iPad / iPhone Safari WebRTC Fix) ===
+// === PEERJS CONFIG (Apple / Android Wi-Fi Fix with TURN over HTTPS 443) ===
 const PEER_CONFIG = {
   debug: 0,
   config: {
+    iceTransportPolicy: 'all',
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' }
+      { urls: 'stun:global.stun.twilio.com:3478' },
+      {
+        urls: [
+          'turn:openrelay.metered.ca:80',
+          'turn:openrelay.metered.ca:443',
+          'turn:openrelay.metered.ca:443?transport=tcp'
+        ],
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      }
     ]
   }
 };
@@ -548,7 +558,7 @@ let activeDeck=deck, missedQuestions=[], qOutcomes=[], pendingImport=[];
 let gameMode='live', pendingMode='live', pacingMode='wait', selectedTime=20, selectedTotalMin=5, selectedTeams=2, powerupsOn=true, retryOn=true, autoRevealOn=true;
 let peer=null, roomCode='', hostConns={}, players={}, currentQ=-1, qTimer=null, timeLeft=20, maxTime=20, paused=false, phase='lobby', answersThisQ={}, triesThisQ={}, pendingResults={};
 let soloDoubleArmed=false, soloShieldArmed=false, teamTurnIdx=0, teamList=[];
-let studentConn=null, remoteConn=null, myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
+let studentConn=null, studentHeartbeat=null, studentRoomCode='', remoteConn=null, myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
 let hostScrambleWord=[], hostScramblePicked=[], studentScrambleWord=[], studentScramblePicked=[];
 let botSprintTimer=null;
 
@@ -561,7 +571,7 @@ function showScreen(id){
   if(id==='builder')renderDeck();
   if(id==='student-join')prefillSavedStudent();
 }
-function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
+function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);clearInterval(studentHeartbeat);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
 function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m.classList.remove('open'));}
 
 function formatMMSS(sec){const s=Math.max(0,sec);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
@@ -644,7 +654,7 @@ function studentUnpickTile(pos){studentScramblePicked.splice(pos,1);renderScramb
 function clearStudentScramble(){studentScramblePicked=[];renderScrambleUI(studentScrambleWord,studentScramblePicked,'s-scramble-slots','s-scramble-tiles','studentPickTile','studentUnpickTile');}
 function submitStudentScramble(){submitStudentAnswer(studentScramblePicked.map(p=>p.ch).join('').toLowerCase());}
 
-// === BUILDER & UPGRADED SMART IMPORT ===
+// === BUILDER & TWO-PASS SMART IMPORT ===
 function toggleBuilderFields(){const t=document.getElementById('b-type').value;document.getElementById('b-mc-fields').style.display=t==='mc'?'block':'none';document.getElementById('b-tf-fields').style.display=t==='tf'?'block':'none';document.getElementById('b-scramble-fields').style.display=t==='scramble'?'block':'none';document.getElementById('b-short-fields').style.display=t==='short'?'block':'none';}
 function handleBuilderImage(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(f);}
 window.addEventListener('paste',e=>{if(!document.getElementById('screen-builder').classList.contains('active'))return;const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(item){const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(item.getAsFile());}});
@@ -669,38 +679,42 @@ function downloadSampleCSV(){
 function normalizeAnswerCell(val, options = []) {
   const s = String(val ?? '').trim().replace(/^[\(\[]|[\)\]\.\:]$/g, '').trim();
   if (!s) return 0;
-
   const letterMatch = s.match(/^([A-D])(?:\b|[\.\)\:])/i);
   if (letterMatch) {
     const idx = ['A', 'B', 'C', 'D'].indexOf(letterMatch[1].toUpperCase());
     if (options.length === 0 || idx < options.length) return idx;
   }
-
-  if (/^[1-4]$/.test(s) && options.length >= parseInt(s, 10)) {
-    return parseInt(s, 10) - 1;
-  }
-
+  if (/^[1-4]$/.test(s) && options.length >= parseInt(s, 10)) return parseInt(s, 10) - 1;
   if (/^true$/i.test(s)) return 0;
   if (/^false$/i.test(s)) return 1;
-
   const lower = s.toLowerCase();
   const exactIdx = options.findIndex(o => String(o).trim().toLowerCase() === lower);
   if (exactIdx >= 0) return exactIdx;
   const partialIdx = options.findIndex(o => String(o).trim().toLowerCase().includes(lower));
   if (partialIdx >= 0) return partialIdx;
-
   return s;
 }
 
-function splitInlineOptions(line) {
-  return line.split(/\s+(?=(?:\*\s*)?[\(\[]?[A-D][\)\]\.\:]\s+)/i).map(p => p.trim()).filter(Boolean);
+function extractGlobalAnswerKey(raw) {
+  const keyMap = {};
+  const keyHeader = raw.match(/(?:^|\n)\s*(?:answer\s*key|answers?|correct\s*answers?|key|solutions?)\s*[:\-]?\s*\n?([\s\S]+)$/i);
+  if (!keyHeader) return { body: raw, keyMap };
+  const body = raw.slice(0, keyHeader.index).trim();
+  const keyBlock = keyHeader[1];
+  const pairRegex = /(?:Q(?:uestion)?\s*)?(\d+)\s*[\.\)\:\-]\s*([A-D](?:\b|[\.\)])|True|False|[1-4]\b|[^\r\n,;]+)/gi;
+  let m;
+  while ((m = pairRegex.exec(keyBlock)) !== null) {
+    const qNum = parseInt(m[1], 10);
+    const val = m[2].trim().replace(/[\.,;]+$/, '').trim();
+    if (qNum && val && !keyMap[qNum]) keyMap[qNum] = val;
+  }
+  return { body, keyMap };
 }
 
 function parseTableRows(rows) {
   if (!rows || !rows.length) return [];
   const header = rows[0].map(h => String(h ?? '').trim().toLowerCase());
   const hasHeader = header.some(h => /question|prompt|text|answer|option|choice|type/.test(h));
-
   let qCol = -1, typeCol = -1, ansCol = -1, timeCol = -1, optCols = [];
   if (hasHeader) {
     header.forEach((h, i) => {
@@ -711,14 +725,11 @@ function parseTableRows(rows) {
       else if (/option|choice|^[abcd]$|^[1-4]$/.test(h)) optCols.push(i);
     });
   }
-
   const dataRows = hasHeader ? rows.slice(1) : rows;
   const out = [];
-
   for (const r of dataRows) {
     if (!r || !r.length) continue;
     let text, options = [], ansRaw = '', type = 'mc', time = 20;
-
     if (hasHeader && qCol >= 0) {
       text = String(r[qCol] ?? '').trim();
       options = optCols.map(i => String(r[i] ?? '').trim()).filter(Boolean).slice(0, 4);
@@ -732,81 +743,34 @@ function parseTableRows(rows) {
       ansRaw = r[6] ?? '';
       time = parseInt(r[7]) || 20;
     }
-
     if (!text) continue;
-
     if (!['mc', 'tf', 'scramble', 'short'].includes(type)) {
       if (options.length === 2 && options.every(o => /^(true|false)$/i.test(o))) type = 'tf';
       else if (options.length >= 2) type = 'mc';
       else if (/unscramble|unjumble|scramble|jumbled/i.test(text)) type = 'scramble';
       else type = 'short';
     }
-
     if (type === 'tf' && options.length < 2) options = ['True', 'False'];
-
-    const answer = (type === 'short' || type === 'scramble')
-      ? String(ansRaw ?? '').trim()
-      : normalizeAnswerCell(ansRaw, options);
-
+    const answer = (type === 'short' || type === 'scramble') ? String(ansRaw ?? '').trim() : normalizeAnswerCell(ansRaw, options);
     out.push({ type, text, options, answer, time, img: '' });
   }
   return out;
 }
 
 function parseSmartQuizText(raw) {
-  const keyMap = {};
-  let body = raw;
-  const keySectionMatch = raw.match(/(?:^|\n)\s*(?:answer\s*key|answers|key)\s*[:\-]?\s*\n([\s\S]+)$/i);
-  if (keySectionMatch) {
-    body = raw.slice(0, keySectionMatch.index);
-    const keyLines = keySectionMatch[1].matchAll(/(\d+)\s*[\.\)\:\-]\s*([A-D]|[1-4]|true|false|[a-zA-Z0-9]+)/gi);
-    for (const m of keyLines) {
-      keyMap[parseInt(m[1], 10)] = m[2].trim();
-    }
-  }
-
+  const { body, keyMap } = extractGlobalAnswerKey(raw);
   const rawLines = body.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const lines = [];
   for (const rl of rawLines) {
     if (/[\(\[]?A[\)\]\.\:]\s+.+[\(\[]?B[\)\]\.\:]\s+/i.test(rl)) {
-      splitInlineOptions(rl).forEach(part => lines.push(part));
+      rl.split(/\s+(?=(?:[✓✔\*]\s*)?[\(\[]?[A-D][\)\]\.\:]\s+)/i).map(p => p.trim()).filter(Boolean).forEach(part => lines.push(part));
     } else {
       lines.push(rl);
     }
   }
-
   const out = [];
   let cur = null;
-
-  const flush = () => {
-    if (!cur || !cur.text) { cur = null; return; }
-
-    if (cur.qNum && keyMap[cur.qNum] && (cur.answer === null || cur.answer === undefined || cur.answer === '')) {
-      cur.answer = keyMap[cur.qNum];
-    }
-
-    const hasTF = cur.options.length === 2 && cur.options.every(o => /^(true|false)$/i.test(o));
-    const looksScramble = /unscramble|unjumble|scramble|rearrange\s+the\s+letters|jumbled/i.test(cur.text);
-
-    if (hasTF) {
-      cur.type = 'tf';
-      cur.answer = normalizeAnswerCell(cur.answer, cur.options);
-    } else if (cur.options.length >= 2) {
-      cur.type = 'mc';
-      cur.options = cur.options.slice(0, 4);
-      cur.answer = normalizeAnswerCell(cur.answer, cur.options);
-    } else if (looksScramble) {
-      cur.type = 'scramble';
-      cur.answer = String(cur.answer || '').trim().toLowerCase();
-    } else {
-      cur.type = 'short';
-      cur.answer = String(cur.answer || '').trim();
-    }
-
-    out.push(cur);
-    cur = null;
-  };
-
+  const flush = () => { if (cur && cur.text) out.push(cur); cur = null; };
   for (const line of lines) {
     const qMatch = line.match(/^(?:Q(?:uestion)?\s*)?(\d+)[\.\)\:]\s+(.+)/i);
     if (qMatch) {
@@ -814,23 +778,15 @@ function parseSmartQuizText(raw) {
       let qText = qMatch[2].trim();
       let inlineAns = null;
       const ansInQ = qText.match(/[\(\[](?:answer|ans|correct|key)\s*[:\-]?\s*([^\)\]]+)[\)\]]\s*$/i);
-      if (ansInQ) {
-        qText = qText.replace(ansInQ[0], '').trim();
-        inlineAns = ansInQ[1].trim();
-      }
+      if (ansInQ) { qText = qText.replace(ansInQ[0], '').trim(); inlineAns = ansInQ[1].trim(); }
       cur = { qNum: parseInt(qMatch[1], 10), type: 'mc', text: qText, options: [], answer: inlineAns, time: 20, img: '' };
-    } else if (/^(\*?\s*)?[\(\[]?[A-D][\)\]\.\:]\s+/i.test(line) && cur) {
-      const isMarked = /^\*/.test(line) || /\(correct\)|\(ans\)|\*\s*$/i.test(line);
-      const clean = line
-        .replace(/^\*\s*/, '')
-        .replace(/^[\(\[]?[A-D][\)\]\.\:]\s+/i, '')
-        .replace(/\s*\((?:correct|ans)\)\s*$/i, '')
-        .replace(/\s*\*$/, '')
-        .trim();
+    } else if (/^([✓✔\*]\s*)?[\(\[]?[A-D][\)\]\.\:]\s+/i.test(line) && cur) {
+      const isMarked = /^[✓✔\*]/.test(line) || /\((?:correct|ans|answer)\)|[✓✔\*]\s*$/i.test(line);
+      const clean = line.replace(/^[✓✔\*]\s*/, '').replace(/^[\(\[]?[A-D][\)\]\.\:]\s+/i, '').replace(/\s*\((?:correct|ans|answer)\)\s*$/i, '').replace(/\s*[✓✔\*]$/, '').trim();
       if (isMarked) cur.answer = cur.options.length;
       cur.options.push(clean);
-    } else if (/^(Answer|Ans|Correct|Key|Solution)\s*[:\-]\s*/i.test(line) && cur) {
-      cur.answer = line.replace(/^(Answer|Ans|Correct|Key|Solution)\s*[:\-]\s*/i, '').trim();
+    } else if (/^(?:Answer|Ans|Correct|Key|Solution)\s*[:\-]\s*/i.test(line) && cur) {
+      cur.answer = line.replace(/^(?:Answer|Ans|Correct|Key|Solution)\s*[:\-]\s*/i, '').trim();
     } else if (cur && cur.options.length === 0) {
       cur.text += ' ' + line;
     } else if (!cur) {
@@ -838,7 +794,18 @@ function parseSmartQuizText(raw) {
     }
   }
   flush();
-  return out;
+  return out.map((q, idx) => {
+    const qNumber = q.qNum || (idx + 1);
+    let rawAns = q.answer;
+    if ((rawAns === null || rawAns === undefined || rawAns === '') && keyMap[qNumber] !== undefined) rawAns = keyMap[qNumber];
+    const hasTF = q.options.length === 2 && q.options.every(o => /^(true|false)$/i.test(o));
+    const looksScramble = /unscramble|unjumble|scramble|rearrange\s+the\s+letters|jumbled/i.test(q.text);
+    if (hasTF) { q.type = 'tf'; q.answer = normalizeAnswerCell(rawAns, q.options); }
+    else if (q.options.length >= 2) { q.type = 'mc'; q.options = q.options.slice(0, 4); q.answer = normalizeAnswerCell(rawAns, q.options); }
+    else if (looksScramble) { q.type = 'scramble'; q.answer = String(rawAns || '').trim().toLowerCase(); }
+    else { q.type = 'short'; q.answer = String(rawAns || '').trim(); }
+    return q;
+  });
 }
 
 function renderImportPreviewList() {
@@ -884,7 +851,6 @@ async function importAnyQuizFile(e) {
   const status = document.getElementById('import-status');
   const ext = file.name.split('.').pop().toLowerCase();
   status.textContent = `Inspecting ${file.name}...`;
-
   try {
     let imp = [];
     if (ext === 'json') {
@@ -892,12 +858,10 @@ async function importAnyQuizFile(e) {
       imp = Array.isArray(parsed) ? parsed : (parsed.questions || parsed.deck || []);
     } else if (ext === 'csv') {
       const wb = XLSX.read(await file.text(), { type: 'string' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
-      imp = parseTableRows(rows);
+      imp = parseTableRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }));
     } else if (ext === 'xlsx' || ext === 'xls') {
       const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
-      imp = parseTableRows(rows);
+      imp = parseTableRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }));
     } else if (ext === 'docx') {
       const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
       imp = parseSmartQuizText(res.value);
@@ -913,9 +877,7 @@ async function importAnyQuizFile(e) {
       imp = parseSmartQuizText(t);
     } else if (ext === 'pptx') {
       const zip = await JSZip.loadAsync(await file.arrayBuffer());
-      const slides = Object.keys(zip.files)
-        .filter(n => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const slides = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/i.test(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       let t = '';
       for (const sf of slides) {
         const xml = await zip.files[sf].async('string');
@@ -923,7 +885,6 @@ async function importAnyQuizFile(e) {
       }
       imp = parseSmartQuizText(t);
     }
-
     if (!imp.length) throw new Error('No questions detected');
     pendingImport = imp;
     renderImportPreviewList();
@@ -955,19 +916,11 @@ function renderQRToElement(el, url, size) {
   if (!el) return;
   el.innerHTML = '';
   if (typeof QRCode !== 'undefined') {
-    try {
-      new QRCode(el, { text: url, width: size, height: size });
-      return;
-    } catch (e) {
-      console.warn('QRCode.js failed, using fallback:', e);
-    }
+    try { new QRCode(el, { text: url, width: size, height: size }); return; } catch (e) {}
   }
   const img = document.createElement('img');
   img.src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(url)}`;
-  img.alt = 'QR Code';
-  img.width = size;
-  img.height = size;
-  img.style.display = 'block';
+  img.alt = 'QR Code'; img.width = size; img.height = size; img.style.display = 'block';
   el.appendChild(img);
 }
 
@@ -975,12 +928,10 @@ function renderAllQRCodes() {
   const baseUrl = location.href.split('?')[0];
   const joinUrl = `${baseUrl}?join=${roomCode}`;
   const remoteUrl = `${baseUrl}?remote=${roomCode}`;
-
   renderQRToElement(document.getElementById('qr-student'), joinUrl, 220);
   renderQRToElement(document.getElementById('qr-remote'), remoteUrl, 220);
   renderQRToElement(document.getElementById('qr-rejoin-mini'), joinUrl, 128);
   renderQRToElement(document.getElementById('qr-rejoin-modal'), joinUrl, 240);
-
   const miniCode = document.getElementById('rejoin-code-mini');
   const miniCard = document.getElementById('rejoin-mini-card');
   if (miniCode) miniCode.textContent = roomCode;
@@ -988,30 +939,19 @@ function renderAllQRCodes() {
 }
 
 function startHostSession() {
-  initAudio();
-  startBGM(108);
-  requestHostWakeLock();
-  gameMode = 'live';
-  roomCode = genCode();
-  players = {};
-  currentQ = -1;
-  phase = 'lobby';
-  hostConns = {};
-
+  initAudio(); startBGM(108); requestHostWakeLock();
+  gameMode = 'live'; roomCode = genCode(); players = {}; currentQ = -1; phase = 'lobby'; hostConns = {};
   document.getElementById('team-strip').style.display = 'none';
   document.getElementById('h-mode-badge').textContent = pacingMode === 'independent' ? 'INDEPENDENT' : 'LIVE';
   document.getElementById('room-code').textContent = roomCode;
   document.getElementById('joined-list').innerHTML = '';
   document.getElementById('joined-count').textContent = '0';
-
-  showScreen('host-lobby');
-  renderAllQRCodes();
+  showScreen('host-lobby'); renderAllQRCodes();
 
   if (typeof Peer === 'undefined') {
     document.getElementById('host-status').textContent = 'PeerJS failed to load — check internet/ad-blocker.';
     return;
   }
-
   try {
     if (peer) peer.destroy();
     peer = new Peer('BOLTQUIZ-' + roomCode, PEER_CONFIG);
@@ -1043,6 +983,7 @@ function sendNextIndependentQ(conn,p){
 }
 
 function handleHostMessage(conn,msg){
+  if(msg.type==='ping'){ try{conn.send({type:'pong'});}catch{} return; }
   if(msg.type==='join'){
     hostConns[conn.peer]=conn;
     const ex=Object.values(players).find(p=>p.name.toLowerCase()===msg.name.toLowerCase());
@@ -1196,23 +1137,27 @@ function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz
 function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
 function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
 
-// === STUDENT JOIN (AUTO FULLSCREEN + APPLE/iPAD FAST RETRY) ===
+// === STUDENT JOIN (AUTO FULLSCREEN + TURN Wi-Fi + HEARTBEAT AUTO-RECONNECT) ===
 document.getElementById('avatar-picker').innerHTML=AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.7rem;font-weight:800;">${a.name}</div></div>`).join('');
 function selectAvatar(i,el){myAvatar=i;document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');}
 function prefillSavedStudent(){const saved=JSON.parse(localStorage.getItem('boltquiz_student_profile')||'null');if(!saved)return;if(!document.getElementById('s-name').value&&saved.name)document.getElementById('s-name').value=saved.name;if(typeof saved.avatar==='number'){myAvatar=saved.avatar;document.querySelectorAll('.avatar-opt').forEach((o,i)=>o.classList.toggle('selected',i===myAvatar));}}
 
-function joinAsStudent() {
-  initAudio();
-  if (document.documentElement.requestFullscreen) {
-    document.documentElement.requestFullscreen().catch(() => {});
-  }
-  const code = document.getElementById('s-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  myName = document.getElementById('s-name').value.trim() || 'Hero';
-  const msgEl = document.getElementById('s-join-msg');
-  if (!code) { msgEl.textContent = 'Enter the Room Code!'; return; }
+function startStudentHeartbeat(code) {
+  clearInterval(studentHeartbeat);
+  studentHeartbeat = setInterval(() => {
+    if (studentConn && studentConn.open) {
+      try { studentConn.send({ type: 'ping' }); } catch {}
+    } else if (studentRoomCode === code && document.getElementById('screen-student-play').classList.contains('active')) {
+      document.getElementById('s-feedback').style.color = 'var(--gold)';
+      document.getElementById('s-feedback').textContent = 'Reconnecting to room...';
+      connectStudentPeer(code, true);
+    }
+  }, 5000);
+}
 
-  localStorage.setItem('boltquiz_student_profile', JSON.stringify({ name: myName, avatar: myAvatar, roomCode: code }));
-  msgEl.textContent = `Connecting to ${code}...`;
+function connectStudentPeer(code, isSilentReconnect = false) {
+  const msgEl = document.getElementById('s-join-msg');
+  if (!isSilentReconnect) msgEl.textContent = `Connecting to ${code}...`;
 
   if (window._studentPeer && !window._studentPeer.destroyed) {
     try { window._studentPeer.destroy(); } catch {}
@@ -1230,7 +1175,7 @@ function joinAsStudent() {
 
     const timeout = setTimeout(() => {
       if (!connected && attempts < maxAttempts) {
-        msgEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
+        if (!isSilentReconnect) msgEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
         try { studentConn.close(); } catch {}
         tryConnect();
       }
@@ -1239,33 +1184,45 @@ function joinAsStudent() {
     studentConn.on('open', () => {
       clearTimeout(timeout);
       connected = true;
+      studentRoomCode = code;
       msgEl.textContent = '';
       studentConn.send({ type: 'join', name: myName, avatar: myAvatar });
       document.getElementById('s-profile').innerHTML =
         `<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
       showScreen('student-play');
+      startStudentHeartbeat(code);
     });
 
     studentConn.on('data', handleStudentData);
     studentConn.on('error', () => {
       clearTimeout(timeout);
-      if (!connected && attempts < maxAttempts) {
-        setTimeout(tryConnect, 1200);
-      }
+      if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200);
     });
   };
 
   sp.on('open', tryConnect);
   sp.on('error', (err) => {
     if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
-      msgEl.textContent = `Finding room ${code} (${attempts}/${maxAttempts})...`;
+      if (!isSilentReconnect) msgEl.textContent = `Finding room ${code} (${attempts}/${maxAttempts})...`;
       setTimeout(tryConnect, 1200);
-    } else if (!connected) {
+    } else if (!connected && !isSilentReconnect) {
       msgEl.textContent = err.type === 'peer-unavailable'
         ? `Room "${code}" not found. Ask teacher to tap "Refresh Room".`
         : `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
     }
   });
+}
+
+function joinAsStudent() {
+  initAudio();
+  if (document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+  const code = document.getElementById('s-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  myName = document.getElementById('s-name').value.trim() || 'Hero';
+  if (!code) { document.getElementById('s-join-msg').textContent = 'Enter the Room Code!'; return; }
+  localStorage.setItem('boltquiz_student_profile', JSON.stringify({ name: myName, avatar: myAvatar, roomCode: code }));
+  connectStudentPeer(code, false);
 }
 
 let lastStudentQ=null, studentPacing='wait';
@@ -1279,13 +1236,14 @@ function renderStudentControls(q){
 }
 
 function handleStudentData(msg){
+  if(msg.type==='pong') return;
   const puWrap=document.getElementById('s-powerup-unlock');
   const dBtn=document.getElementById('s-double-btn');
   const sBtn=document.getElementById('s-shield-btn');
 
   if(msg.type==='joined'){
     document.getElementById('s-score-badge').textContent=(msg.score||0)+' pts';
-    if(msg.rejoined)document.getElementById('s-feedback').textContent='Welcome back! Score restored.';
+    if(msg.rejoined)document.getElementById('s-feedback').textContent='Reconnected! Score restored.';
   }else if(msg.type==='question'){
     lastStudentQ=msg.q;studentPacing=msg.pacing||'wait';
     document.getElementById('s-feedback').textContent='';
@@ -1304,55 +1262,29 @@ function handleStudentData(msg){
     document.getElementById('s-scramble-slots').style.display='none';
     document.getElementById('s-scramble-tiles').style.display='none';
     document.getElementById('s-feedback').textContent='';
-
     const box=document.getElementById('s-controls');
     if(msg.skipped){
-      box.innerHTML=`
-        <div class="standing-card" style="padding:28px;">
-          <div style="font-size:clamp(1.8rem,5dvh,2.8rem);font-weight:900;color:var(--muted);">SKIPPED</div>
-          <div style="font-size:clamp(1.3rem,3.5dvh,2rem);font-weight:900;color:#fff;margin-top:8px;">+0 pts</div>
-          ${msg.correctAnswer?`<div style="margin-top:10px;color:var(--cyan);font-weight:800;">Answer: ${msg.correctAnswer}</div>`:''}
-        </div>`;
+      box.innerHTML=`<div class="standing-card" style="padding:28px;"><div style="font-size:clamp(1.8rem,5dvh,2.8rem);font-weight:900;color:var(--muted);">SKIPPED</div><div style="font-size:clamp(1.3rem,3.5dvh,2rem);font-weight:900;color:#fff;margin-top:8px;">+0 pts</div>${msg.correctAnswer?`<div style="margin-top:10px;color:var(--cyan);font-weight:800;">Answer: ${msg.correctAnswer}</div>`:''}</div>`;
     }else if(msg.correct){
-      sfx.correct(msg.streak);
-      animateCard('student-card','strike-pop');
+      sfx.correct(msg.streak);animateCard('student-card','strike-pop');
       const gained=msg.earned||1000;
-      box.innerHTML=`
-        <div class="standing-card" style="padding:28px;border:3px solid var(--emerald);background:rgba(46,213,115,0.16);">
-          <div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--emerald);">✅ CORRECT!</div>
-          <div style="font-size:clamp(2.8rem,9dvh,4.8rem);font-weight:900;color:var(--gold);line-height:1.1;margin:10px 0;">+${gained} pts</div>
-          <div style="font-size:clamp(1rem,2.6dvh,1.3rem);font-weight:800;color:#fff;">
-            🔥 Streak: ${msg.streak} &nbsp;•&nbsp; Total: ${msg.score} pts
-          </div>
-        </div>`;
-      if(msg.streak>=1){myPowerShield=true;}
-      if(msg.streak>=2){myPowerDouble=true;}
+      box.innerHTML=`<div class="standing-card" style="padding:28px;border:3px solid var(--emerald);background:rgba(46,213,115,0.16);"><div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--emerald);">✅ CORRECT!</div><div style="font-size:clamp(2.8rem,9dvh,4.8rem);font-weight:900;color:var(--gold);line-height:1.1;margin:10px 0;">+${gained} pts</div><div style="font-size:clamp(1rem,2.6dvh,1.3rem);font-weight:800;color:#fff;">🔥 Streak: ${msg.streak} &nbsp;•&nbsp; Total: ${msg.score} pts</div></div>`;
+      if(msg.streak>=1)myPowerShield=true;
+      if(msg.streak>=2)myPowerDouble=true;
       puWrap.style.display='flex';
       sBtn.style.display=myPowerShield?'inline-flex':'none';
       dBtn.style.display=myPowerDouble?'inline-flex':'none';
     }else if(msg.retry){
-      sfx.wrong();
-      animateCard('student-card','shake-it');
+      sfx.wrong();animateCard('student-card','shake-it');
       document.getElementById('s-feedback').style.color='var(--gold)';
       document.getElementById('s-feedback').textContent='Not quite! Try 1 more time!';
       if(lastStudentQ)renderStudentControls(lastStudentQ);
     }else{
-      sfx.wrong();
-      animateCard('student-card','wrong-flash');
-      box.innerHTML=`
-        <div class="standing-card" style="padding:28px;border:3px solid var(--coral);background:rgba(255,71,87,0.16);">
-          <div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--coral);">
-            ${msg.timedOut ? '⏰ TIME\'S UP' : '❌ NOT QUITE'}
-          </div>
-          <div style="font-size:clamp(2.2rem,7dvh,3.8rem);font-weight:900;color:#fff;margin:10px 0;">+0 pts</div>
-          ${msg.correctAnswer?`<div style="font-size:clamp(1.05rem,2.8dvh,1.35rem);font-weight:800;color:var(--emerald);margin-bottom:6px;">Correct Answer: ${msg.correctAnswer}</div>`:''}
-          <div style="font-size:clamp(1rem,2.6dvh,1.25rem);font-weight:800;color:var(--muted);">
-            Total: ${msg.score} pts
-          </div>
-        </div>`;
+      sfx.wrong();animateCard('student-card','wrong-flash');
+      box.innerHTML=`<div class="standing-card" style="padding:28px;border:3px solid var(--coral);background:rgba(255,71,87,0.16);"><div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--coral);">${msg.timedOut ? '⏰ TIME\'S UP' : '❌ NOT QUITE'}</div><div style="font-size:clamp(2.2rem,7dvh,3.8rem);font-weight:900;color:#fff;margin:10px 0;">+0 pts</div>${msg.correctAnswer?`<div style="font-size:clamp(1.05rem,2.8dvh,1.35rem);font-weight:800;color:var(--emerald);margin-bottom:6px;">Correct Answer: ${msg.correctAnswer}</div>`:''}<div style="font-size:clamp(1rem,2.6dvh,1.25rem);font-weight:800;color:var(--muted);">Total: ${msg.score} pts</div></div>`;
     }
   }else if(msg.type==='ended'){
-    sfx.win();burstConfetti(80);
+    clearInterval(studentHeartbeat);sfx.win();burstConfetti(80);
     puWrap.style.display='none';
     document.getElementById('s-scramble-slots').style.display='none';
     document.getElementById('s-scramble-tiles').style.display='none';
