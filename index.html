@@ -621,7 +621,7 @@ function studentUnpickTile(pos){studentScramblePicked.splice(pos,1);renderScramb
 function clearStudentScramble(){studentScramblePicked=[];renderScrambleUI(studentScrambleWord,studentScramblePicked,'s-scramble-slots','s-scramble-tiles','studentPickTile','studentUnpickTile');}
 function submitStudentScramble(){submitStudentAnswer(studentScramblePicked.map(p=>p.ch).join('').toLowerCase());}
 
-// === BUILDER & UPGRADED FILE IMPORT WITH JSZIP + PREVIEW ===
+// === BUILDER & UPGRADED SMART IMPORT ===
 function toggleBuilderFields(){const t=document.getElementById('b-type').value;document.getElementById('b-mc-fields').style.display=t==='mc'?'block':'none';document.getElementById('b-tf-fields').style.display=t==='tf'?'block':'none';document.getElementById('b-scramble-fields').style.display=t==='scramble'?'block':'none';document.getElementById('b-short-fields').style.display=t==='short'?'block':'none';}
 function handleBuilderImage(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(f);}
 window.addEventListener('paste',e=>{if(!document.getElementById('screen-builder').classList.contains('active'))return;const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(item){const r=new FileReader();r.onload=()=>{builderImgData=r.result;const im=document.getElementById('b-img-preview');im.src=builderImgData;im.style.display='block';};r.readAsDataURL(item.getAsFile());}});
@@ -630,84 +630,215 @@ function resetDefaultDeck(){deck=JSON.parse(JSON.stringify(DEFAULT_DECK));saveDe
 function renderDeck(){document.getElementById('deck-count').textContent=deck.length;document.getElementById('deck-list').innerHTML=deck.map((q,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(255,255,255,0.08);border-radius:12px;font-size:0.9rem;"><span class="qa-font"><b>Q${i+1}</b> [${q.type.toUpperCase()}] ${q.text}</span><button class="btn btn-sm btn-coral" onclick="deck.splice(${i},1);saveDeck();renderDeck()">X</button></div>`).join('');}
 function exportQuizJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(deck,null,2)],{type:'application/json'}));a.download='boltquiz-deck.json';a.click();}
 
-function parseSmartQuizText(raw){
-  const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean),out=[];let cur=null;
-  const flush=()=>{if(cur&&cur.text){if(cur.options.length===0&&cur.type==='mc')cur.type='short';out.push(cur);}cur=null;};
-  for(const line of lines){
-    if(/^(Q\d+|Question\s*\d+|\d+[\.\)\:])\s+/i.test(line)){
+function normalizeAnswerCell(val, options = []) {
+  const s = String(val ?? '').trim();
+  if (!s) return 0;
+
+  const letterIdx = ['A', 'B', 'C', 'D'].indexOf(s.toUpperCase());
+  if (letterIdx >= 0 && (options.length === 0 || letterIdx < options.length)) return letterIdx;
+
+  if (/^\d+$/.test(s)) {
+    const n = parseInt(s, 10);
+    if (options.length && n >= 1 && n <= options.length) return n - 1;
+    return n;
+  }
+
+  if (/^true$/i.test(s)) return 0;
+  if (/^false$/i.test(s)) return 1;
+
+  const matchIdx = options.findIndex(o => String(o).trim().toLowerCase() === s.toLowerCase());
+  if (matchIdx >= 0) return matchIdx;
+
+  return s;
+}
+
+function parseTableRows(rows) {
+  if (!rows || !rows.length) return [];
+  const header = rows[0].map(h => String(h ?? '').trim().toLowerCase());
+  const hasHeader = header.some(h => /question|prompt|text|answer|option|choice|type/.test(h));
+
+  let qCol = -1, typeCol = -1, ansCol = -1, timeCol = -1, optCols = [];
+
+  if (hasHeader) {
+    header.forEach((h, i) => {
+      if (qCol === -1 && /question|prompt|stem|quiz/.test(h)) qCol = i;
+      else if (typeCol === -1 && /type|format|kind/.test(h)) typeCol = i;
+      else if (ansCol === -1 && /answer|ans|correct|key|solution/.test(h)) ansCol = i;
+      else if (timeCol === -1 && /time|sec|duration/.test(h)) timeCol = i;
+      else if (/option|choice|^[abcd]$|^[1-4]$/.test(h)) optCols.push(i);
+    });
+  }
+
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+  const out = [];
+
+  for (const r of dataRows) {
+    if (!r || !r.length) continue;
+    let text, options = [], ansRaw = '', type = 'mc', time = 20;
+
+    if (hasHeader && qCol >= 0) {
+      text = String(r[qCol] ?? '').trim();
+      options = optCols.map(i => String(r[i] ?? '').trim()).filter(Boolean);
+      ansRaw = ansCol >= 0 ? r[ansCol] : '';
+      type = typeCol >= 0 ? String(r[typeCol] ?? '').trim().toLowerCase() : '';
+      time = timeCol >= 0 ? parseInt(r[timeCol]) || 20 : 20;
+    } else {
+      type = String(r[0] ?? 'mc').trim().toLowerCase();
+      text = String(r[1] ?? r[0] ?? '').trim();
+      options = [r[2], r[3], r[4], r[5]].map(x => String(x ?? '').trim()).filter(Boolean);
+      ansRaw = r[6] ?? '';
+      time = parseInt(r[7]) || 20;
+    }
+
+    if (!text) continue;
+
+    if (!['mc', 'tf', 'scramble', 'short'].includes(type)) {
+      if (options.length === 2 && options.every(o => /^(true|false)$/i.test(o))) type = 'tf';
+      else if (options.length >= 2) type = 'mc';
+      else if (/unscramble|unjumble|scramble/i.test(text)) type = 'scramble';
+      else type = 'short';
+    }
+
+    if (type === 'tf' && options.length < 2) options = ['True', 'False'];
+
+    const answer = (type === 'short' || type === 'scramble')
+      ? String(ansRaw ?? '').trim()
+      : normalizeAnswerCell(ansRaw, options);
+
+    out.push({ type, text, options, answer, time, img: '' });
+  }
+  return out;
+}
+
+function parseSmartQuizText(raw) {
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const out = [];
+  let cur = null;
+
+  const flush = () => {
+    if (!cur || !cur.text) { cur = null; return; }
+    if (cur.options.length === 2 && cur.options.every(o => /^(true|false)$/i.test(o))) {
+      cur.type = 'tf';
+    } else if (cur.options.length === 0) {
+      cur.type = /unscramble|unjumble|scramble/i.test(cur.text) ? 'scramble' : 'short';
+    }
+    out.push(cur);
+    cur = null;
+  };
+
+  for (const line of lines) {
+    if (/^(Q\d+|Question\s*\d+|\d+[\.\)\:])\s+/i.test(line)) {
       flush();
-      cur={type:'mc',text:line.replace(/^(Q\d+|Question\s*\d+|\d+[\.\)\:])\s+/i,'').trim(),options:[],answer:0,time:20,img:''};
-    }else if(/^(\*?\s*)?[A-D][\.\)\:]\s+/i.test(line)&&cur){
-      const isStar=/^\*/.test(line);
-      const clean=line.replace(/^\*\s*/,'').replace(/^[A-D][\.\)\:]\s+/i,'').trim();
-      if(isStar)cur.answer=cur.options.length;
+      cur = {
+        type: 'mc',
+        text: line.replace(/^(Q\d+|Question\s*\d+|\d+[\.\)\:])\s+/i, '').trim(),
+        options: [],
+        answer: 0,
+        time: 20,
+        img: ''
+      };
+      const inlineAns = cur.text.match(/[\(\[](?:answer|ans|correct)\s*[:\-]?\s*([^\)\]]+)[\)\]]\s*$/i);
+      if (inlineAns) {
+        cur.text = cur.text.replace(inlineAns[0], '').trim();
+        cur.answer = inlineAns[1].trim();
+      }
+    } else if (/^(\*?\s*)?[\(\[]?[A-D][\)\]\.\:]\s+/i.test(line) && cur) {
+      const isMarkedCorrect = /^\*/.test(line) || /\(correct\)|\*\s*$/i.test(line);
+      const clean = line
+        .replace(/^\*\s*/, '')
+        .replace(/^[\(\[]?[A-D][\)\]\.\:]\s+/i, '')
+        .replace(/\s*\(correct\)\s*$/i, '')
+        .replace(/\s*\*$/, '')
+        .trim();
+      if (isMarkedCorrect) cur.answer = cur.options.length;
       cur.options.push(clean);
-    }else if(/^(Answer|Ans|Correct)\s*[:\-]\s*/i.test(line)&&cur){
-      const a=line.replace(/^(Answer|Ans|Correct)\s*[:\-]\s*/i,'').trim();
-      const idx=['A','B','C','D'].indexOf(a.toUpperCase()[0]);
-      if(idx>=0&&cur.options.length>=2)cur.answer=idx;
-      else if(/^true$/i.test(a)){cur.type='tf';cur.options=['True','False'];cur.answer=0;}
-      else if(/^false$/i.test(a)){cur.type='tf';cur.options=['True','False'];cur.answer=1;}
-      else cur.answer=a;
-    }else if(!cur){
-      cur={type:'mc',text:line,options:[],answer:0,time:20,img:''};
+    } else if (/^(Answer|Ans|Correct|Key)\s*[:\-]\s*/i.test(line) && cur) {
+      const a = line.replace(/^(Answer|Ans|Correct|Key)\s*[:\-]\s*/i, '').trim();
+      cur.answer = normalizeAnswerCell(a, cur.options);
+    } else if (cur && cur.options.length === 0) {
+      cur.text += ' ' + line;
+    } else if (!cur) {
+      cur = { type: 'mc', text: line, options: [], answer: 0, time: 20, img: '' };
     }
   }
-  flush();return out;
+  flush();
+  return out;
 }
 
-function normalizeAnswerCell(val){
-  const s=String(val??'').trim();
-  const idx=['A','B','C','D'].indexOf(s.toUpperCase());
-  if(idx>=0)return idx;
-  return isNaN(s)||s===''?s:parseInt(s);
-}
+async function importAnyQuizFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const status = document.getElementById('import-status');
+  const ext = file.name.split('.').pop().toLowerCase();
+  status.textContent = `Inspecting ${file.name}...`;
 
-async function importAnyQuizFile(e){
-  const file=e.target.files[0];if(!file)return;
-  const status=document.getElementById('import-status'),ext=file.name.split('.').pop().toLowerCase();
-  status.textContent=`Inspecting ${file.name}...`;
-  try{
-    let imp=[];
-    if(ext==='json'){
-      imp=JSON.parse(await file.text());
-    }else if(ext==='csv'){
-      const text=await file.text();
-      imp=text.split(/\r?\n/).filter(Boolean).slice(1).map(l=>{
-        const c=l.split(',').map(x=>x.replace(/^"|"$/g,'').trim());
-        return{type:c[0]||'mc',text:c[1]||'',options:[c[2],c[3],c[4],c[5]].filter(Boolean),answer:normalizeAnswerCell(c[6]),time:parseInt(c[7])||20,img:''};
-      }).filter(q=>q.text);
-    }else if(ext==='xlsx'||ext==='xls'){
-      const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
-      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1}).slice(1).filter(r=>r[1]||r[0]);
-      imp=rows.map(c=>({type:String(c[0]||'mc').trim(),text:String(c[1]||c[0]).trim(),options:[c[2],c[3],c[4],c[5]].filter(Boolean).map(String),answer:normalizeAnswerCell(c[6]),time:parseInt(c[7])||20,img:''}));
-    }else if(ext==='docx'){
-      const res=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
-      imp=parseSmartQuizText(res.value);
-    }else if(ext==='pdf'){
-      pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
-      let t='';
-      for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);t+=(await pg.getTextContent()).items.map(i=>i.str).join('\n')+'\n';}
-      imp=parseSmartQuizText(t);
-    }else if(ext==='pptx'){
-      const zip=await JSZip.loadAsync(await file.arrayBuffer());
-      const slides=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/i.test(n)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
-      let t='';
-      for(const sf of slides){const xml=await zip.files[sf].async('string');t+=[...xml.matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(m=>m[1]).join('\n')+'\n\n';}
-      imp=parseSmartQuizText(t);
+  try {
+    let imp = [];
+    if (ext === 'json') {
+      const parsed = JSON.parse(await file.text());
+      imp = Array.isArray(parsed) ? parsed : (parsed.questions || parsed.deck || []);
+    } else if (ext === 'csv') {
+      const wb = XLSX.read(await file.text(), { type: 'string' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+      imp = parseTableRows(rows);
+    } else if (ext === 'xlsx' || ext === 'xls') {
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+      imp = parseTableRows(rows);
+    } else if (ext === 'docx') {
+      const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      imp = parseSmartQuizText(res.value);
+    } else if (ext === 'pdf') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      let t = '';
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const pg = await pdf.getPage(p);
+        const content = await pg.getTextContent();
+        t += content.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join('') + '\n';
+      }
+      imp = parseSmartQuizText(t);
+    } else if (ext === 'pptx') {
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+      const slides = Object.keys(zip.files)
+        .filter(n => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      let t = '';
+      for (const sf of slides) {
+        const xml = await zip.files[sf].async('string');
+        t += [...xml.matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(m => m[1]).join('\n') + '\n\n';
+      }
+      imp = parseSmartQuizText(t);
     }
-    if(!imp.length)throw new Error('No questions detected');
-    pendingImport=imp;
-    const mc=imp.filter(q=>q.type==='mc').length,tf=imp.filter(q=>q.type==='tf').length;
-    document.getElementById('preview-summary').textContent=`Found ${imp.length} questions from ${file.name} (${mc} MC, ${tf} TF). Uncheck any you want to skip.`;
-    document.getElementById('import-preview-list').innerHTML=imp.map((q,i)=>`<label class="import-preview-item"><input type="checkbox" checked data-idx="${i}"/><div><b>Q${i+1} [${q.type.toUpperCase()}]</b> ${q.text}<br><small style="color:var(--muted);">${q.options.join(' | ')||'Answer: '+(q.answer||'Poll')}</small></div></label>`).join('');
+
+    if (!imp.length) throw new Error('No questions detected');
+    pendingImport = imp;
+
+    const mc = imp.filter(q => q.type === 'mc').length;
+    const tf = imp.filter(q => q.type === 'tf').length;
+    const sc = imp.filter(q => q.type === 'scramble').length;
+    const sh = imp.filter(q => q.type === 'short').length;
+
+    document.getElementById('preview-summary').textContent =
+      `Found ${imp.length} questions from ${file.name} (${mc} MC, ${tf} TF, ${sc} Scramble, ${sh} Short). Uncheck any you want to skip.`;
+    document.getElementById('import-preview-list').innerHTML = imp.map((q, i) => `
+      <label class="import-preview-item">
+        <input type="checkbox" checked data-idx="${i}"/>
+        <div>
+          <b>Q${i + 1} [${q.type.toUpperCase()}]</b> ${q.text}<br>
+          <small style="color:var(--muted);">
+            ${q.options.length ? q.options.map((o, idx) => idx === q.answer ? `✅ ${o}` : o).join(' | ') : 'Answer: ' + (q.answer || 'Poll')}
+          </small>
+        </div>
+      </label>
+    `).join('');
     document.getElementById('modal-import-preview').classList.add('open');
-    status.textContent=`Ready to import ${imp.length} questions from ${file.name}.`;
-  }catch(err){
-    status.textContent=`Could not auto-parse ${file.name}. Use "Q1. ...", "A. ...", "Answer: A" or CSV/Excel.`;
+    status.textContent = `Ready to import ${imp.length} questions from ${file.name}.`;
+  } catch (err) {
+    console.error(err);
+    status.textContent = `Could not auto-parse ${file.name}. Check that it has readable text (not scanned images) and numbered questions.`;
   }
-  e.target.value='';
+  e.target.value = '';
 }
 
 function commitImportedQuestions(){
@@ -724,27 +855,87 @@ function startTeamBattle(count){initAudio();startBGM(128);gameMode='team';pacing
 function renderTeamStrip(){if(gameMode!=='team')return;document.getElementById('team-strip').innerHTML=teamList.map((t,i)=>{const p=players[t.id];return`<div class="team-card ${i===teamTurnIdx?'active-turn':''}" style="border-color:${t.color};"><div style="width:32px;height:32px;">${AVATARS[t.avatar].svg}</div><div><div style="font-weight:900;font-size:0.86rem;">${t.name}</div><div style="color:${t.color};font-weight:900;font-size:1.1rem;">${p.score} pts</div></div></div>`;}).join('');}
 
 function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:4},()=>c[Math.floor(Math.random()*c.length)]).join('');}
-function renderAllQRCodes(){
-  const baseUrl=location.href.split('?')[0],joinUrl=`${baseUrl}?join=${roomCode}`;
-  ['qr-student','qr-remote','qr-rejoin-mini','qr-rejoin-modal'].forEach(id=>document.getElementById(id).innerHTML='');
-  new QRCode(document.getElementById('qr-student'),{text:joinUrl,width:300,height:300});
-  new QRCode(document.getElementById('qr-remote'),{text:`${baseUrl}?remote=${roomCode}`,width:240,height:240});
-  new QRCode(document.getElementById('qr-rejoin-mini'),{text:joinUrl,width:128,height:128});
-  new QRCode(document.getElementById('qr-rejoin-modal'),{text:joinUrl,width:280,height:280});
-  document.getElementById('rejoin-code-mini').textContent=roomCode;
-  document.getElementById('rejoin-mini-card').style.display='flex';
+
+function renderQRToElement(el, url, size) {
+  if (!el) return;
+  el.innerHTML = '';
+  if (typeof QRCode !== 'undefined') {
+    try {
+      new QRCode(el, { text: url, width: size, height: size });
+      return;
+    } catch (e) {
+      console.warn('QRCode.js failed, using fallback:', e);
+    }
+  }
+  const img = document.createElement('img');
+  img.src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(url)}`;
+  img.alt = 'QR Code';
+  img.width = size;
+  img.height = size;
+  img.style.display = 'block';
+  el.appendChild(img);
 }
-function startHostSession(){
-  initAudio();startBGM(108);gameMode='live';roomCode=genCode();players={};currentQ=-1;phase='lobby';hostConns={};
-  document.getElementById('team-strip').style.display='none';
-  document.getElementById('h-mode-badge').textContent=pacingMode==='independent'?'INDEPENDENT':'LIVE';
-  document.getElementById('room-code').textContent=roomCode;document.getElementById('joined-list').innerHTML='';document.getElementById('joined-count').textContent='0';
-  showScreen('host-lobby');renderAllQRCodes();
-  if(peer)peer.destroy();
-  peer=new Peer('BOLTQUIZ-'+roomCode, PEER_CONFIG);
-  peer.on('open',()=>document.getElementById('host-status').innerHTML='<span class="status-dot"></span>Live! Students scan QR to join.');
-  peer.on('error',()=>document.getElementById('host-status').textContent='Connection issue — tap Refresh Room or add bots to test.');
-  peer.on('connection',conn=>{conn.on('data',msg=>handleHostMessage(conn,msg));conn.on('close',()=>{delete hostConns[conn.peer];});});
+
+function renderAllQRCodes() {
+  const baseUrl = location.href.split('?')[0];
+  const joinUrl = `${baseUrl}?join=${roomCode}`;
+  const remoteUrl = `${baseUrl}?remote=${roomCode}`;
+
+  renderQRToElement(document.getElementById('qr-student'), joinUrl, 220);
+  renderQRToElement(document.getElementById('qr-remote'), remoteUrl, 220);
+  renderQRToElement(document.getElementById('qr-rejoin-mini'), joinUrl, 128);
+  renderQRToElement(document.getElementById('qr-rejoin-modal'), joinUrl, 240);
+
+  const miniCode = document.getElementById('rejoin-code-mini');
+  const miniCard = document.getElementById('rejoin-mini-card');
+  if (miniCode) miniCode.textContent = roomCode;
+  if (miniCard) miniCard.style.display = 'flex';
+}
+
+function startHostSession() {
+  initAudio();
+  startBGM(108);
+  gameMode = 'live';
+  roomCode = genCode();
+  players = {};
+  currentQ = -1;
+  phase = 'lobby';
+  hostConns = {};
+
+  document.getElementById('team-strip').style.display = 'none';
+  document.getElementById('h-mode-badge').textContent = pacingMode === 'independent' ? 'INDEPENDENT' : 'LIVE';
+  document.getElementById('room-code').textContent = roomCode;
+  document.getElementById('joined-list').innerHTML = '';
+  document.getElementById('joined-count').textContent = '0';
+
+  showScreen('host-lobby');
+  renderAllQRCodes();
+
+  if (typeof Peer === 'undefined') {
+    document.getElementById('host-status').textContent = 'PeerJS failed to load — check internet/ad-blocker.';
+    return;
+  }
+
+  try {
+    if (peer) peer.destroy();
+    peer = new Peer('BOLTQUIZ-' + roomCode, PEER_CONFIG);
+    peer.on('open', () => {
+      document.getElementById('host-status').innerHTML = '<span class="status-dot"></span>Live! Students scan QR to join.';
+    });
+    peer.on('disconnected', () => {
+      document.getElementById('host-status').textContent = 'Reconnecting room...';
+      try { peer.reconnect(); } catch {}
+    });
+    peer.on('error', (err) => {
+      document.getElementById('host-status').textContent = 'Connection issue (' + err.type + ') — tap Refresh Room.';
+    });
+    peer.on('connection', conn => {
+      conn.on('data', msg => handleHostMessage(conn, msg));
+      conn.on('close', () => { delete hostConns[conn.peer]; });
+    });
+  } catch (e) {
+    document.getElementById('host-status').textContent = 'Could not start room: ' + e.message;
+  }
 }
 
 function initIndependentStateForPlayer(p){p.indDeck=activeDeck.map((_,i)=>i);p.indPos=0;p.indLoop=1;p.indTries=0;p.answered=p.answered||0;}
@@ -900,32 +1091,67 @@ function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz
 function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
 function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
 
-// === STUDENT JOIN (AUTO FULLSCREEN + iOS PEER CONFIG) ===
+// === STUDENT JOIN (AUTO FULLSCREEN + iPAD AUTO-RETRY) ===
 document.getElementById('avatar-picker').innerHTML=AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.7rem;font-weight:800;">${a.name}</div></div>`).join('');
 function selectAvatar(i,el){myAvatar=i;document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');}
 function prefillSavedStudent(){const saved=JSON.parse(localStorage.getItem('boltquiz_student_profile')||'null');if(!saved)return;if(!document.getElementById('s-name').value&&saved.name)document.getElementById('s-name').value=saved.name;if(typeof saved.avatar==='number'){myAvatar=saved.avatar;document.querySelectorAll('.avatar-opt').forEach((o,i)=>o.classList.toggle('selected',i===myAvatar));}}
 
-function joinAsStudent(){
+function joinAsStudent() {
   initAudio();
-  if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(()=>{});}
-  const code=document.getElementById('s-code').value.trim().toUpperCase();
-  myName=document.getElementById('s-name').value.trim()||'Hero';
-  if(!code)return document.getElementById('s-join-msg').textContent='Enter the Room Code!';
-  localStorage.setItem('boltquiz_student_profile',JSON.stringify({name:myName,avatar:myAvatar,roomCode:code}));
-  const msgEl=document.getElementById('s-join-msg');
-  msgEl.textContent='Connecting...';
-  const sp=new Peer(undefined, PEER_CONFIG);
-  const failTimer=setTimeout(()=>{msgEl.textContent='Taking too long — check Wi-Fi or ask the teacher to confirm the Room Code.';},8000);
-  sp.on('error',(err)=>{clearTimeout(failTimer);msgEl.textContent='Connection error ('+err.type+'). Tap Enter Arena to retry.';});
-  sp.on('open',()=>{
-    studentConn=sp.connect('BOLTQUIZ-'+code,{reliable:true});
-    studentConn.on('open',()=>{
-      clearTimeout(failTimer);
-      studentConn.send({type:'join',name:myName,avatar:myAvatar});
-      document.getElementById('s-profile').innerHTML=`<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
+  if (document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+  const code = document.getElementById('s-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  myName = document.getElementById('s-name').value.trim() || 'Hero';
+  const msgEl = document.getElementById('s-join-msg');
+
+  if (!code) {
+    msgEl.textContent = 'Enter the Room Code!';
+    return;
+  }
+
+  localStorage.setItem('boltquiz_student_profile', JSON.stringify({ name: myName, avatar: myAvatar, roomCode: code }));
+  msgEl.textContent = 'Connecting to room ' + code + '...';
+
+  const sp = new Peer(undefined, PEER_CONFIG);
+  let attempts = 0;
+  const maxAttempts = 3;
+  let connected = false;
+
+  const tryConnect = () => {
+    if (connected) return;
+    attempts++;
+    studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true });
+
+    studentConn.on('open', () => {
+      connected = true;
+      msgEl.textContent = '';
+      studentConn.send({ type: 'join', name: myName, avatar: myAvatar });
+      document.getElementById('s-profile').innerHTML =
+        `<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
       showScreen('student-play');
     });
-    studentConn.on('data',handleStudentData);
+
+    studentConn.on('data', handleStudentData);
+    studentConn.on('error', () => {
+      if (!connected && attempts < maxAttempts) {
+        msgEl.textContent = `Retrying (${attempts}/${maxAttempts})...`;
+        setTimeout(tryConnect, 1500);
+      }
+    });
+  };
+
+  sp.on('open', tryConnect);
+  sp.on('error', (err) => {
+    if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
+      msgEl.textContent = `Host waking up — retrying (${attempts}/${maxAttempts})...`;
+      setTimeout(tryConnect, 1500);
+    } else if (!connected) {
+      msgEl.textContent =
+        err.type === 'peer-unavailable'
+          ? `Room "${code}" not found. Ask teacher to tap "Refresh Room" and stay on the tab.`
+          : `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
+    }
   });
 }
 
