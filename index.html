@@ -371,7 +371,7 @@
         <label>Room Code</label>
         <input id="r-code" maxlength="6" placeholder="BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
         <button class="btn btn-violet" style="width:100%;" onclick="connectRemote()">Connect Remote</button>
-        <p id="r-status" style="margin-top:8px;color:var(--muted);"></p>
+        <p id="r-status" style="margin-top:8px;color:var(--gold);font-weight:800;"></p>
         <div id="r-pad" style="display:none;margin-top:12px;flex-direction:column;gap:8px;">
           <button class="btn btn-gold" onclick="sendRemote('start')">Start Game</button>
           <button class="btn" onclick="sendRemote('freeze')">+5s Freeze</button>
@@ -465,24 +465,16 @@
 </div>
 
 <script>
-// === PEERJS CONFIG (Apple / Android Wi-Fi Fix with TURN over HTTPS 443) ===
+// === PEERJS CONFIG (Apple iPadOS / iOS Safari WebKit Compatible) ===
 const PEER_CONFIG = {
   debug: 0,
   config: {
-    iceTransportPolicy: 'all',
+    iceCandidatePoolSize: 4,
     iceServers: [
+      { urls: 'stun:stun.cloudflare.com:3478' },
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' },
-      {
-        urls: [
-          'turn:openrelay.metered.ca:80',
-          'turn:openrelay.metered.ca:443',
-          'turn:openrelay.metered.ca:443?transport=tcp'
-        ],
-        username: 'openrelayproject',
-        credential: 'openrelayproject'
-      }
+      { urls: 'stun:stun.stunprotocol.org:3478' }
     ]
   }
 };
@@ -1138,7 +1130,7 @@ function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz
 function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
 function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
 
-// === STUDENT JOIN (AUTO FULLSCREEN + TURN Wi-Fi + HEARTBEAT AUTO-RECONNECT) ===
+// === STUDENT JOIN & TEACHER REMOTE (iPadOS / iOS SAFARI WEBRTC FIX) ===
 document.getElementById('avatar-picker').innerHTML=AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.7rem;font-weight:800;">${a.name}</div></div>`).join('');
 function selectAvatar(i,el){myAvatar=i;document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');}
 function prefillSavedStudent(){const saved=JSON.parse(localStorage.getItem('boltquiz_student_profile')||'null');if(!saved)return;if(!document.getElementById('s-name').value&&saved.name)document.getElementById('s-name').value=saved.name;if(typeof saved.avatar==='number'){myAvatar=saved.avatar;document.querySelectorAll('.avatar-opt').forEach((o,i)=>o.classList.toggle('selected',i===myAvatar));}}
@@ -1151,14 +1143,16 @@ function startStudentHeartbeat(code) {
     } else if (studentRoomCode === code && document.getElementById('screen-student-play').classList.contains('active')) {
       document.getElementById('s-feedback').style.color = 'var(--gold)';
       document.getElementById('s-feedback').textContent = 'Reconnecting to room...';
-      connectStudentPeer(code, true);
+      connectStudentPeer(code, true, 0);
     }
   }, 5000);
 }
 
-function connectStudentPeer(code, isSilentReconnect = false) {
+function connectStudentPeer(code, isSilentReconnect = false, attempt = 0) {
   const msgEl = document.getElementById('s-join-msg');
-  if (!isSilentReconnect) msgEl.textContent = `Connecting to ${code}...`;
+  if (!isSilentReconnect) {
+    msgEl.textContent = attempt === 0 ? `Connecting to ${code}...` : `Retrying Apple/Safari WebRTC (${attempt + 1}/2)...`;
+  }
 
   if (window._studentPeer && !window._studentPeer.destroyed) {
     try { window._studentPeer.destroy(); } catch {}
@@ -1169,7 +1163,9 @@ function connectStudentPeer(code, isSilentReconnect = false) {
   let connected = false;
 
   sp.on('open', () => {
-    studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true });
+    // Do NOT pass reliable:true — PeerJS's BinaryPack reliable wrapper triggers 'negotiation-failed' in iPadOS/iOS Safari
+    const connOpts = attempt === 0 ? { serialization: 'json' } : {};
+    studentConn = sp.connect('BOLTQUIZ-' + code, connOpts);
 
     studentConn.on('open', () => {
       connected = true;
@@ -1184,23 +1180,31 @@ function connectStudentPeer(code, isSilentReconnect = false) {
 
     studentConn.on('data', handleStudentData);
     studentConn.on('error', (e) => {
-      if (!connected && !isSilentReconnect) {
-        msgEl.textContent = `Connection failed (${e.type || 'webrtc'}). Check Wi-Fi and try again.`;
+      if (!connected) {
+        if (attempt < 1) {
+          setTimeout(() => connectStudentPeer(code, isSilentReconnect, attempt + 1), 600);
+        } else if (!isSilentReconnect) {
+          msgEl.textContent = `Connection blocked (${e.type || 'webrtc'}). Ensure host & iPad are on the same Wi-Fi or hotspot.`;
+        }
       }
     });
 
     setTimeout(() => {
-      if (!connected && !isSilentReconnect) {
-        msgEl.textContent = `Still waiting on network… Try a phone hotspot to rule out Wi-Fi firewall.`;
+      if (!connected && !isSilentReconnect && attempt >= 1) {
+        msgEl.textContent = `Still waiting on network… School Wi-Fi may block P2P; try a phone hotspot.`;
       }
     }, 8000);
   });
 
   sp.on('error', (err) => {
-    if (!connected && !isSilentReconnect) {
-      msgEl.textContent = err.type === 'peer-unavailable'
-        ? `Room "${code}" not found. Tap "Refresh Room" on the host.`
-        : `Signaling error (${err.type}). Check internet and tap Enter Arena.`;
+    if (!connected) {
+      if (err.type === 'negotiation-failed' && attempt < 1) {
+        setTimeout(() => connectStudentPeer(code, isSilentReconnect, attempt + 1), 600);
+      } else if (!isSilentReconnect) {
+        msgEl.textContent = err.type === 'peer-unavailable'
+          ? `Room "${code}" not found. Tap "Refresh Room" on the host.`
+          : `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
+      }
     }
   });
 }
@@ -1214,7 +1218,7 @@ function joinAsStudent() {
   myName = document.getElementById('s-name').value.trim() || 'Hero';
   if (!code) { document.getElementById('s-join-msg').textContent = 'Enter the Room Code!'; return; }
   localStorage.setItem('boltquiz_student_profile', JSON.stringify({ name: myName, avatar: myAvatar, roomCode: code }));
-  connectStudentPeer(code, false);
+  connectStudentPeer(code, false, 0);
 }
 
 let lastStudentQ=null, studentPacing='wait';
@@ -1294,7 +1298,55 @@ function activateStudentShield(){myShieldArmed=true;myPowerShield=false;sfx.free
 function submitStudentAnswer(val){if(!studentConn)return;initAudio();studentConn.send({type:'answer',value:val,doublePts:myDoubleArmed,shield:myShieldArmed});myDoubleArmed=false;myShieldArmed=false;document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Locking in...</p>';}
 function skipStudentQuestion(){if(!studentConn)return;studentConn.send({type:'skip'});document.getElementById('s-controls').innerHTML='<p style="color:var(--muted);font-weight:900;font-size:1.05rem;">Skipping...</p>';}
 
-function connectRemote(){const code=document.getElementById('r-code').value.trim().toUpperCase();if(!code)return;document.getElementById('r-status').textContent='Connecting...';const rp=new Peer(undefined, PEER_CONFIG);rp.on('open',()=>{remoteConn=rp.connect('BOLTQUIZ-'+code,{reliable:true});remoteConn.on('open',()=>{document.getElementById('r-status').textContent='Connected to '+code;document.getElementById('r-pad').style.display='flex';});});}
+function connectRemote(attempt = 0) {
+  const code = document.getElementById('r-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const statusEl = document.getElementById('r-status');
+  if (!code) { statusEl.textContent = 'Enter the Room Code!'; return; }
+  statusEl.textContent = attempt === 0 ? `Connecting to ${code}...` : `Retrying Apple/Safari WebRTC (${attempt + 1}/2)...`;
+
+  if (window._remotePeer && !window._remotePeer.destroyed) {
+    try { window._remotePeer.destroy(); } catch {}
+  }
+
+  const rp = new Peer(undefined, PEER_CONFIG);
+  window._remotePeer = rp;
+  let connected = false;
+
+  rp.on('open', () => {
+    const connOpts = attempt === 0 ? { serialization: 'json' } : {};
+    remoteConn = rp.connect('BOLTQUIZ-' + code, connOpts);
+
+    remoteConn.on('open', () => {
+      connected = true;
+      statusEl.style.color = 'var(--emerald)';
+      statusEl.textContent = 'Connected to ' + code;
+      document.getElementById('r-pad').style.display = 'flex';
+    });
+
+    remoteConn.on('error', (e) => {
+      if (!connected) {
+        if (attempt < 1) {
+          setTimeout(() => connectRemote(attempt + 1), 600);
+        } else {
+          statusEl.textContent = `Remote failed (${e.type || 'webrtc'}). Check Wi-Fi and tap Connect Remote.`;
+        }
+      }
+    });
+  });
+
+  rp.on('error', (err) => {
+    if (!connected) {
+      if (err.type === 'negotiation-failed' && attempt < 1) {
+        setTimeout(() => connectRemote(attempt + 1), 600);
+      } else {
+        statusEl.textContent = err.type === 'peer-unavailable'
+          ? `Room "${code}" not found. Tap "Refresh Room" on the host.`
+          : `Remote error (${err.type}). Check Wi-Fi and try again.`;
+      }
+    }
+  });
+}
+
 function sendRemote(cmd){if(remoteConn)remoteConn.send({type:'remote-cmd',cmd});}
 
 window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.code==='Space'&&document.getElementById('screen-host-game').classList.contains('active')){e.preventDefault();togglePause();}else if((e.key==='l'||e.key==='L')&&document.getElementById('screen-host-game').classList.contains('active')&&pacingMode==='wait')revealLearningTime();else if(e.key==='ArrowRight'&&document.getElementById('screen-host-game').classList.contains('active')&&pacingMode==='wait')nextQuestion();else if(e.key==='m'||e.key==='M')toggleAudio();});
