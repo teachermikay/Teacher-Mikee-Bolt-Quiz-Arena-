@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BoltQuiz Arena — Network Diagnostic</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; background: #070b1e; color: #f8fafc; margin: 0; padding: 18px; }
+  .box { max-width: 720px; margin: 0 auto 14px; background: rgba(12,20,50,0.9); border: 1.5px solid rgba(0,229,255,0.35); border-radius: 14px; padding: 16px; }
+  h1, h2 { margin: 0 0 10px; color: #ffc400; }
+  label { display: block; font-size: 0.85rem; color: #00e5ff; margin: 8px 0 4px; font-weight: 700; }
+  input { width: 100%; box-sizing: border-box; padding: 9px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; }
+  button { padding: 10px 16px; margin: 6px 6px 0 0; border-radius: 8px; border: none; font-weight: 800; cursor: pointer; background: #00e5ff; color: #070b1e; }
+  button.alt { background: #ffc400; }
+  pre { background: #020617; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 0.82rem; max-height: 280px; white-space: pre-wrap; border: 1px solid #1e293b; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>BoltQuiz Arena — WebRTC & PeerJS Diagnostic</h1>
+  <p style="font-size:0.9rem;color:#94a3b8;">Tests PeerJS signaling, free STUN servers, ICE candidates, optional free TURN relay, and actual two-device DataChannel delivery.</p>
+  <button onclick="runIceCheck(false)">1. Test STUN & ICE Candidates</button>
+  <button class="alt" onclick="runIceCheck(true)">2. Test TURN-Only Relay (Optional)</button>
+</div>
+
+<div class="box">
+  <h2>Optional Free TURN Credentials (Leave blank for STUN-only)</h2>
+  <label>TURN URL (e.g., turn:your-host:80 or turn:your-host:443?transport=tcp)</label>
+  <input id="turn-url" placeholder="Optional" />
+  <label>Username</label>
+  <input id="turn-user" placeholder="Optional" />
+  <label>Credential</label>
+  <input id="turn-pass" type="password" placeholder="Optional" />
+</div>
+
+<div class="box">
+  <h2>3. Two-Device DataChannel Test</h2>
+  <button onclick="startHostTest()">Start as Host (Laptop)</button>
+  <label>Guest: Enter Host Test Code</label>
+  <input id="join-code" placeholder="e.g., AB12" style="text-transform:uppercase;" />
+  <button class="alt" onclick="startGuestTest()">Connect as Guest (iPad / Phone)</button>
+</div>
+
+<div class="box">
+  <h2>Log</h2>
+  <pre id="log">Ready.</pre>
+</div>
+
+<script>
+const logEl = document.getElementById('log');
+function log(msg) {
+  const ts = new Date().toLocaleTimeString();
+  logEl.textContent += `\n[${ts}] ${msg}`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function getIceServers(turnOnly) {
+  const turnUrl = document.getElementById('turn-url').value.trim();
+  const turnUser = document.getElementById('turn-user').value.trim();
+  const turnPass = document.getElementById('turn-pass').value.trim();
+  const servers = [];
+  if (!turnOnly) {
+    servers.push(
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    );
+  }
+  if (turnUrl && turnUser && turnPass) {
+    servers.push({ urls: turnUrl, username: turnUser, credential: turnPass });
+  }
+  return servers;
+}
+
+function runIceCheck(turnOnly) {
+  logEl.textContent = turnOnly ? 'Running TURN-only relay test...' : 'Running STUN & ICE candidate test...';
+  const iceServers = getIceServers(turnOnly);
+  if (turnOnly && iceServers.length === 0) {
+    log('SKIPPED: No optional TURN credentials entered.');
+    return;
+  }
+  const types = new Set();
+  const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: turnOnly ? 'relay' : 'all' });
+  pc.createDataChannel('diag');
+  pc.onicecandidate = (e) => {
+    if (e.candidate) {
+      const m = e.candidate.candidate.match(/typ\s+(\w+)/);
+      const t = m ? m[1] : 'unknown';
+      types.add(t);
+      log(`ICE candidate (${t}): ${e.candidate.candidate}`);
+    } else {
+      log(`ICE gathering complete. Found types: ${[...types].join(', ') || 'NONE'}`);
+      if (turnOnly && !types.has('relay')) log('RESULT: FAIL — No TURN relay candidate gathered.');
+      else if (types.has('relay')) log('RESULT: PASS — TURN relay candidate available!');
+      else if (types.has('srflx')) log('RESULT: STUN OK (srflx found). Still test two devices to rule out Client Isolation/Symmetric NAT.');
+      else log('RESULT: WARN — Only local host candidates found; UDP/STUN may be blocked.');
+      pc.close();
+    }
+  };
+  pc.createOffer().then(o => pc.setLocalDescription(o)).catch(err => log('Offer error: ' + err.message));
+}
+
+function startHostTest() {
+  const code = Math.random().toString(36).slice(2, 6).toUpperCase();
+  log(`Starting PeerJS host BOLTQUIZ-TEST-${code}...`);
+  const p = new Peer('BOLTQUIZ-TEST-' + code, { config: { iceServers: getIceServers(false) } });
+  p.on('open', id => log(`Signaling OK! Host ID: ${id} — Enter code "${code}" on your second device.`));
+  p.on('error', e => log(`Host signaling error: ${e.type}`));
+  p.on('connection', conn => {
+    log(`Incoming connection from ${conn.peer}`);
+    conn.on('open', () => log('DataChannel OPEN on host!'));
+    conn.on('data', d => {
+      log(`Received: ${JSON.stringify(d)}`);
+      if (d === 'PING') conn.send('PONG');
+    });
+    conn.on('error', e => log(`Conn error: ${e.type}`));
+  });
+}
+
+function startGuestTest() {
+  const code = document.getElementById('join-code').value.trim().toUpperCase();
+  if (!code) return log('Enter the host test code first.');
+  log(`Connecting guest to BOLTQUIZ-TEST-${code}...`);
+  const p = new Peer(undefined, { config: { iceServers: getIceServers(false) } });
+  p.on('open', () => {
+    const conn = p.connect('BOLTQUIZ-TEST-' + code, { serialization: 'json' });
+    conn.on('open', () => {
+      log('DataChannel OPEN on guest! Sending PING...');
+      conn.send('PING');
+    });
+    conn.on('data', d => {
+      log(`Received from host: ${JSON.stringify(d)}`);
+      if (d === 'PONG') log('RESULT: PASS — Actual two-device WebRTC DataChannel works!');
+    });
+    conn.on('error', e => log(`Guest conn error: ${e.type}`));
+  });
+  p.on('error', e => log(`Guest signaling error: ${e.type}`));
+}
+</script>
+</body>
+</html>
