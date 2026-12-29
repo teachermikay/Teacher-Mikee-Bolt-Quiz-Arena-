@@ -212,7 +212,7 @@
           <div class="qr-large" id="qr-student"></div>
           <div class="room-code-box" id="room-code">----</div>
           <p style="font-size:0.9rem;color:var(--muted);" id="host-status"><span class="status-dot"></span>Starting room...</p>
-          <button class="btn btn-ghost btn-sm" onclick="startHostSession()">Refresh Room</button>
+          <button class="btn btn-ghost btn-sm" onclick="startHostSession(true)">Refresh Room</button>
         </div>
         <div class="card lobby-players-pane">
           <div class="q-header">
@@ -269,7 +269,7 @@
                 <div class="q-text" id="h-q-text"></div>
                 <button class="btn btn-sm btn-ghost" id="h-read-btn" onclick="speakQuestion()">Read</button>
               </div>
-              <img id="h-q-img" class="q-img" style="display:none;" />
+              <img id="h-q-img" class="q-img" style="display:none;" alt="Question visual" />
               <div id="h-retry-msg" style="text-align:center;color:var(--gold);font-weight:900;font-size:1.15rem;min-height:22px;"></div>
             </div>
             <div id="h-scramble-area" style="display:none;text-align:center;">
@@ -352,6 +352,7 @@
           </div>
         </div>
         <h2 id="s-prompt" class="qa-font">Waiting for teacher...</h2>
+        <img id="s-q-img" class="q-img s-q-img" style="display:none;" alt="Question visual" />
         <div id="s-scramble-slots" class="scramble-slots" style="display:none;"></div>
         <div id="s-scramble-tiles" class="scramble-tiles" style="display:none;"></div>
         <div id="s-controls"></div>
@@ -370,7 +371,7 @@
         <label>Room Code</label>
         <input id="r-code" maxlength="6" placeholder="BZ49" style="text-transform:uppercase;font-weight:900;letter-spacing:4px;" />
         <button class="btn btn-violet" style="width:100%;" onclick="connectRemote()">Connect Remote</button>
-        <p id="r-status" style="margin-top:8px;color:var(--muted);"></p>
+        <p id="r-status" style="margin-top:8px;color:var(--gold);font-weight:800;"></p>
         <div id="r-pad" style="display:none;margin-top:12px;flex-direction:column;gap:8px;">
           <button class="btn btn-gold" onclick="sendRemote('start')">Start Game</button>
           <button class="btn" onclick="sendRemote('freeze')">+5s Freeze</button>
@@ -464,24 +465,19 @@
 </div>
 
 <script>
-// === PEERJS CONFIG (Apple / Android Wi-Fi Fix with TURN over HTTPS 443) ===
+// === PEERJS & WEBRTC CONFIG (Free STUN + Optional Self-Configured TURN) ===
+// Note: Do NOT commit private TURN API keys to a public GitHub repo.
+// To add your own free TURN credentials locally, push a { urls, username, credential } object into iceServers.
 const PEER_CONFIG = {
   debug: 0,
   config: {
     iceTransportPolicy: 'all',
+    iceCandidatePoolSize: 4,
     iceServers: [
+      { urls: 'stun:stun.cloudflare.com:3478' },
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' },
-      {
-        urls: [
-          'turn:openrelay.metered.ca:80',
-          'turn:openrelay.metered.ca:443',
-          'turn:openrelay.metered.ca:443?transport=tcp'
-        ],
-        username: 'openrelayproject',
-        credential: 'openrelayproject'
-      }
+      { urls: 'stun:stun.stunprotocol.org:3478' }
     ]
   }
 };
@@ -498,6 +494,11 @@ async function requestHostWakeLock() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && gameMode === 'live') requestHostWakeLock();
+  if (document.visibilityState === 'visible' && studentRoomCode && document.getElementById('screen-student-play').classList.contains('active')) {
+    if (!studentConn || !studentConn.open || Date.now() - lastPongAt > 12000) {
+      connectStudentPeer(studentRoomCode, true);
+    }
+  }
 });
 
 // === EMBERS ===
@@ -561,6 +562,16 @@ let soloDoubleArmed=false, soloShieldArmed=false, teamTurnIdx=0, teamList=[];
 let studentConn=null, studentHeartbeat=null, studentRoomCode='', remoteConn=null, myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
 let hostScrambleWord=[], hostScramblePicked=[], studentScrambleWord=[], studentScramblePicked=[];
 let botSprintTimer=null;
+let lastPongAt = 0, studentConnectAttemptId = 0, studentRetryTimer = null, remoteConnectAttemptId = 0, remoteRetryTimer = null;
+
+function getStudentId() {
+  let sid = localStorage.getItem('boltquiz_student_id');
+  if (!sid) {
+    sid = 'stu-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    localStorage.setItem('boltquiz_student_id', sid);
+  }
+  return sid;
+}
 
 function saveDeck(){localStorage.setItem('boltquiz_deck',JSON.stringify(deck));updateHomeDeckBadge();}
 function showScreen(id){
@@ -571,7 +582,7 @@ function showScreen(id){
   if(id==='builder')renderDeck();
   if(id==='student-join')prefillSavedStudent();
 }
-function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);clearInterval(studentHeartbeat);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
+function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);clearInterval(studentHeartbeat);clearTimeout(studentRetryTimer);clearTimeout(remoteRetryTimer);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
 function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m.classList.remove('open'));}
 
 function formatMMSS(sec){const s=Math.max(0,sec);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
@@ -636,7 +647,7 @@ function launchSelectedMode(){
   closeModals();activeDeck=deck;missedQuestions=[];qOutcomes=[];
   if(pendingMode==='solo')startSoloMode();
   else if(pendingMode==='team')startTeamBattle(selectedTeams);
-  else startHostSession();
+  else startHostSession(false);
 }
 function openRemoteModal(){document.getElementById('modal-remote-code').textContent='Room: '+roomCode;document.getElementById('modal-remote').classList.add('open');}
 function openRejoinModal(){document.getElementById('modal-rejoin-code').textContent=roomCode;document.getElementById('modal-rejoin').classList.add('open');}
@@ -938,36 +949,54 @@ function renderAllQRCodes() {
   if (miniCard) miniCard.style.display = 'flex';
 }
 
-function startHostSession() {
+function startHostSession(preservePlayers = false) {
   initAudio(); startBGM(108); requestHostWakeLock();
-  gameMode = 'live'; roomCode = genCode(); players = {}; currentQ = -1; phase = 'lobby'; hostConns = {};
+  gameMode = 'live';
+  if (!preservePlayers || !roomCode) {
+    roomCode = genCode();
+    players = {};
+    currentQ = -1;
+    phase = 'lobby';
+  }
+  hostConns = {};
   document.getElementById('team-strip').style.display = 'none';
   document.getElementById('h-mode-badge').textContent = pacingMode === 'independent' ? 'INDEPENDENT' : 'LIVE';
   document.getElementById('room-code').textContent = roomCode;
-  document.getElementById('joined-list').innerHTML = '';
-  document.getElementById('joined-count').textContent = '0';
-  showScreen('host-lobby'); renderAllQRCodes();
+  document.getElementById('host-status').innerHTML = '<span class="status-dot"></span>Starting room...';
+  renderLobbyPlayers();
+  showScreen('host-lobby');
+  renderAllQRCodes();
 
   if (typeof Peer === 'undefined') {
     document.getElementById('host-status').textContent = 'PeerJS failed to load — check internet/ad-blocker.';
     return;
   }
   try {
-    if (peer) peer.destroy();
+    if (peer) {
+      try { peer.removeAllListeners(); peer.destroy(); } catch {}
+    }
     peer = new Peer('BOLTQUIZ-' + roomCode, PEER_CONFIG);
     peer.on('open', () => {
       document.getElementById('host-status').innerHTML = '<span class="status-dot"></span>Live! Students scan QR to join.';
     });
     peer.on('disconnected', () => {
-      document.getElementById('host-status').textContent = 'Reconnecting room...';
-      try { peer.reconnect(); } catch {}
+      document.getElementById('host-status').textContent = 'Reconnecting signaling...';
+      try { if (peer && !peer.destroyed) peer.reconnect(); } catch {}
     });
     peer.on('error', (err) => {
+      if (err.type === 'unavailable-id' && !preservePlayers) {
+        roomCode = genCode();
+        document.getElementById('room-code').textContent = roomCode;
+        renderAllQRCodes();
+        setTimeout(() => startHostSession(false), 300);
+        return;
+      }
       document.getElementById('host-status').textContent = 'Connection issue (' + err.type + ') — tap Refresh Room.';
     });
     peer.on('connection', conn => {
       conn.on('data', msg => handleHostMessage(conn, msg));
       conn.on('close', () => { delete hostConns[conn.peer]; });
+      conn.on('error', () => { delete hostConns[conn.peer]; });
     });
   } catch (e) {
     document.getElementById('host-status').textContent = 'Could not start room: ' + e.message;
@@ -983,16 +1012,51 @@ function sendNextIndependentQ(conn,p){
 }
 
 function handleHostMessage(conn,msg){
-  if(msg.type==='ping'){ try{conn.send({type:'pong'});}catch{} return; }
+  if(!msg || typeof msg !== 'object') return;
+  if(msg.type==='ping'){ try{conn.send({type:'pong', ts: Date.now()});}catch{} return; }
   if(msg.type==='join'){
     hostConns[conn.peer]=conn;
-    const ex=Object.values(players).find(p=>p.name.toLowerCase()===msg.name.toLowerCase());
-    if(ex){delete players[ex.id];ex.id=conn.peer;players[conn.peer]=ex;}
-    else{players[conn.peer]={id:conn.peer,name:msg.name,avatar:msg.avatar,score:0,correct:0,wrong:0,streak:0,answered:0};}
+    const sid = msg.studentId || '';
+    let ex = sid ? Object.values(players).find(p => p.studentId === sid) : null;
+    if (!ex && !sid) {
+      ex = Object.values(players).find(p => p.name.toLowerCase() === String(msg.name || '').toLowerCase());
+    }
+    if (ex) {
+      const oldId = ex.id;
+      if (oldId !== conn.peer) {
+        if (hostConns[oldId] && hostConns[oldId] !== conn) {
+          try { hostConns[oldId].close(); } catch {}
+          delete hostConns[oldId];
+        }
+        delete players[oldId];
+      }
+      ex.id = conn.peer;
+      ex.name = msg.name || ex.name;
+      ex.avatar = typeof msg.avatar === 'number' ? msg.avatar : ex.avatar;
+      ex.studentId = sid || ex.studentId;
+      players[conn.peer] = ex;
+    } else {
+      players[conn.peer] = {
+        id: conn.peer,
+        studentId: sid,
+        name: msg.name,
+        avatar: msg.avatar,
+        score: 0,
+        correct: 0,
+        wrong: 0,
+        streak: 0,
+        answered: 0
+      };
+    }
     const p=players[conn.peer];sfx.join();renderLobbyPlayers();
     conn.send({type:'joined',score:p.score,rejoined:!!ex});
-    if(phase==='question'){if(pacingMode==='independent')sendNextIndependentQ(conn,p);else conn.send({type:'question',q:publicQ(activeDeck[currentQ]),pacing:'wait'});}
-    else if(phase==='ended'){const sorted=Object.values(players).sort((a,b)=>b.score-a.score);conn.send({type:'ended',rank:sorted.findIndex(x=>x.id===p.id)+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});}
+    if(phase==='question'){
+      if(pacingMode==='independent')sendNextIndependentQ(conn,p);
+      else conn.send({type:'question',q:publicQ(activeDeck[currentQ]),pacing:'wait'});
+    } else if(phase==='ended'){
+      const sorted=Object.values(players).sort((a,b)=>b.score-a.score);
+      conn.send({type:'ended',rank:sorted.findIndex(x=>x.id===p.id)+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});
+    }
   }else if(msg.type==='answer'&&phase==='question'){
     if(pacingMode==='independent')recordIndependentAnswer(conn,conn.peer,msg.value,msg.doublePts,msg.shield,false);
     else recordAnswer(conn.peer,msg.value,msg.doublePts,msg.shield);
@@ -1022,12 +1086,12 @@ function recordIndependentAnswer(conn,id,val,doublePts,shield,isSkip){
   renderLeaderboard();setTimeout(()=>{if(phase==='question'&&hostConns[id])sendNextIndependentQ(hostConns[id],p);},1050);
 }
 
-function kickPlayer(id){delete players[id];if(hostConns[id]){hostConns[id].close();delete hostConns[id];}renderLobbyPlayers();}
+function kickPlayer(id){delete players[id];if(hostConns[id]){try{hostConns[id].close();}catch{}delete hostConns[id];}renderLobbyPlayers();}
 function renderLobbyPlayers(){const list=Object.values(players);document.getElementById('joined-count').textContent=list.length;document.getElementById('joined-list').innerHTML=list.map(p=>`<div class="player-chip"><span style="width:28px;height:28px;display:inline-block;">${AVATARS[p.avatar]?.svg||''}</span>${p.name}<button class="kick-btn" onclick="kickPlayer('${p.id}')">X</button></div>`).join('');}
 function addDemoBot(){const id='bot-'+Math.random().toString(36).slice(2,6),names=['12 Mia','05 Leo','18 Kai','03 Chloe','21 Ethan','09 Hana','14 Noah','07 Ruby'];players[id]={id,name:names[Math.floor(Math.random()*names.length)],avatar:Math.floor(Math.random()*AVATARS.length),score:0,correct:0,wrong:0,streak:0,answered:0};sfx.join();renderLobbyPlayers();}
 function broadcast(p){Object.values(hostConns).forEach(c=>{try{c.send(p);}catch{}});}
 function shuffleWord(w){const s=String(w).toLowerCase();let out=s.split('').sort(()=>Math.random()-0.5).join('');if(out===s&&s.length>1)out=s.split('').reverse().join('');return out;}
-function publicQ(q){return{type:q.type,text:q.text,options:q.options,scrambled:q.type==='scramble'?shuffleWord(q.answer):''};}
+function publicQ(q){return{type:q.type,text:q.text,options:q.options,img:q.img||'',scrambled:q.type==='scramble'?shuffleWord(q.answer):''};}
 
 function startLiveQuiz(){if(!activeDeck.length)return alert('Add a question first!');if(pacingMode==='independent')startIndependentSprint();else{currentQ=-1;qOutcomes=[];nextQuestion();}}
 
@@ -1055,7 +1119,7 @@ function nextQuestion(){
   document.getElementById('h-pause-btn').textContent='Pause';document.getElementById('h-retry-msg').textContent='';
   document.getElementById('h-freeze-btn').style.display=powerupsOn?'inline-flex':'none';
   document.getElementById('solo-powerups').style.display=(gameMode==='solo'&&powerupsOn)?'flex':'none';
-  const imgEl=document.getElementById('h-q-img');if(q.img){imgEl.src=q.img;imgEl.style.display='block';}else imgEl.style.display='none';
+  const imgEl=document.getElementById('h-q-img');if(q.img){imgEl.src=q.img;imgEl.style.display='block';}else{imgEl.removeAttribute('src');imgEl.style.display='none';}
   renderTeamStrip();renderProgressDots();updateSidebarMode();
   const optBox=document.getElementById('h-options'),srBox=document.getElementById('h-short-results'),scBox=document.getElementById('h-scramble-area');
   scBox.style.display='none';srBox.style.display='none';optBox.innerHTML='';
@@ -1137,78 +1201,125 @@ function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz
 function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
 function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
 
-// === STUDENT JOIN (AUTO FULLSCREEN + TURN Wi-Fi + HEARTBEAT AUTO-RECONNECT) ===
+// === STUDENT JOIN & RELIABLE HEARTBEAT / RECONNECT ===
 document.getElementById('avatar-picker').innerHTML=AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.7rem;font-weight:800;">${a.name}</div></div>`).join('');
 function selectAvatar(i,el){myAvatar=i;document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');}
 function prefillSavedStudent(){const saved=JSON.parse(localStorage.getItem('boltquiz_student_profile')||'null');if(!saved)return;if(!document.getElementById('s-name').value&&saved.name)document.getElementById('s-name').value=saved.name;if(typeof saved.avatar==='number'){myAvatar=saved.avatar;document.querySelectorAll('.avatar-opt').forEach((o,i)=>o.classList.toggle('selected',i===myAvatar));}}
 
 function startStudentHeartbeat(code) {
   clearInterval(studentHeartbeat);
+  lastPongAt = Date.now();
   studentHeartbeat = setInterval(() => {
-    if (studentConn && studentConn.open) {
+    if (!document.getElementById('screen-student-play').classList.contains('active')) {
+      clearInterval(studentHeartbeat);
+      return;
+    }
+    const stale = (Date.now() - lastPongAt) > 12000;
+    if (studentConn && studentConn.open && !stale) {
       try { studentConn.send({ type: 'ping' }); } catch {}
-    } else if (studentRoomCode === code && document.getElementById('screen-student-play').classList.contains('active')) {
-      document.getElementById('s-feedback').style.color = 'var(--gold)';
-      document.getElementById('s-feedback').textContent = 'Reconnecting to room...';
-      connectStudentPeer(code, true);
+    } else if (studentRoomCode === code) {
+      const fb = document.getElementById('s-feedback');
+      if (fb) {
+        fb.style.color = 'var(--gold)';
+        fb.textContent = 'Reconnecting to room...';
+      }
+      connectStudentPeer(code, true, 0);
     }
   }, 5000);
 }
 
-function connectStudentPeer(code, isSilentReconnect = false) {
-  const msgEl = document.getElementById('s-join-msg');
-  if (!isSilentReconnect) msgEl.textContent = `Connecting to ${code}...`;
+function connectStudentPeer(code, isSilentReconnect = false, attempt = 0) {
+  const maxAttempts = 4;
+  const attemptId = ++studentConnectAttemptId;
+  clearTimeout(studentRetryTimer);
 
-  if (window._studentPeer && !window._studentPeer.destroyed) {
-    try { window._studentPeer.destroy(); } catch {}
+  const msgEl = document.getElementById('s-join-msg');
+  if (!isSilentReconnect) {
+    msgEl.textContent = attempt === 0 ? `Connecting to ${code}...` : `Retrying connection (${attempt + 1}/${maxAttempts})...`;
+  }
+
+  if (window._studentPeer) {
+    try { window._studentPeer.removeAllListeners(); window._studentPeer.destroy(); } catch {}
+    window._studentPeer = null;
+  }
+  if (studentConn) {
+    try { studentConn.removeAllListeners(); studentConn.close(); } catch {}
+    studentConn = null;
   }
 
   const sp = new Peer(undefined, PEER_CONFIG);
   window._studentPeer = sp;
-  let attempts = 0, connected = false;
-  const maxAttempts = 4;
+  let connected = false;
+  let retryScheduled = false;
 
-  const tryConnect = () => {
-    if (connected || sp.destroyed) return;
-    attempts++;
-    studentConn = sp.connect('BOLTQUIZ-' + code, { reliable: true, serialization: 'json' });
+  const scheduleRetry = (reasonText) => {
+    if (attemptId !== studentConnectAttemptId || connected || retryScheduled) return;
+    if (attempt + 1 < maxAttempts) {
+      retryScheduled = true;
+      const delay = Math.min(1200 + attempt * 600, 2600);
+      studentRetryTimer = setTimeout(() => {
+        if (attemptId === studentConnectAttemptId && !connected) {
+          connectStudentPeer(code, isSilentReconnect, attempt + 1);
+        }
+      }, delay);
+    } else if (!isSilentReconnect) {
+      msgEl.textContent = reasonText || `Could not reach room "${code}". Check Wi-Fi or ask teacher to refresh.`;
+    }
+  };
+
+  sp.on('open', () => {
+    if (attemptId !== studentConnectAttemptId || sp.destroyed) return;
+    // Omit reliable:true to prevent PeerJS BinaryPack negotiation-failed on iPadOS/iOS Safari
+    const connOpts = attempt === 0 ? { serialization: 'json' } : {};
+    const conn = sp.connect('BOLTQUIZ-' + code, connOpts);
+    studentConn = conn;
 
     const timeout = setTimeout(() => {
-      if (!connected && attempts < maxAttempts) {
-        if (!isSilentReconnect) msgEl.textContent = `Still connecting (${attempts}/${maxAttempts})...`;
-        try { studentConn.close(); } catch {}
-        tryConnect();
-      }
-    }, 3500);
+      if (attemptId !== studentConnectAttemptId || connected) return;
+      try { conn.close(); } catch {}
+      scheduleRetry(`Still waiting on network… School Wi-Fi may block P2P; try a phone hotspot.`);
+    }, 4500);
 
-    studentConn.on('open', () => {
+    conn.on('open', () => {
+      if (attemptId !== studentConnectAttemptId) {
+        try { conn.close(); } catch {}
+        return;
+      }
       clearTimeout(timeout);
       connected = true;
+      lastPongAt = Date.now();
       studentRoomCode = code;
       msgEl.textContent = '';
-      studentConn.send({ type: 'join', name: myName, avatar: myAvatar });
+      conn.send({ type: 'join', studentId: getStudentId(), name: myName, avatar: myAvatar });
       document.getElementById('s-profile').innerHTML =
         `<span style="width:28px;height:28px;display:inline-block;">${AVATARS[myAvatar].svg}</span>${myName}`;
       showScreen('student-play');
       startStudentHeartbeat(code);
     });
 
-    studentConn.on('data', handleStudentData);
-    studentConn.on('error', () => {
-      clearTimeout(timeout);
-      if (!connected && attempts < maxAttempts) setTimeout(tryConnect, 1200);
+    conn.on('data', handleStudentData);
+    conn.on('close', () => {
+      if (attemptId !== studentConnectAttemptId) return;
+      if (!connected) {
+        clearTimeout(timeout);
+        scheduleRetry(`Connection closed. Tap Enter Arena to retry.`);
+      }
     });
-  };
+    conn.on('error', (e) => {
+      if (attemptId !== studentConnectAttemptId || connected) return;
+      clearTimeout(timeout);
+      scheduleRetry(`Connection blocked (${e.type || 'webrtc'}). Try same Wi-Fi or a phone hotspot.`);
+    });
+  });
 
-  sp.on('open', tryConnect);
   sp.on('error', (err) => {
-    if (err.type === 'peer-unavailable' && attempts < maxAttempts && !connected) {
-      if (!isSilentReconnect) msgEl.textContent = `Finding room ${code} (${attempts}/${maxAttempts})...`;
-      setTimeout(tryConnect, 1200);
-    } else if (!connected && !isSilentReconnect) {
-      msgEl.textContent = err.type === 'peer-unavailable'
-        ? `Room "${code}" not found. Ask teacher to tap "Refresh Room".`
-        : `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
+    if (attemptId !== studentConnectAttemptId || connected) return;
+    if (err.type === 'peer-unavailable') {
+      scheduleRetry(`Room "${code}" not found. Tap "Refresh Room" on the host.`);
+    } else if (err.type === 'negotiation-failed' || err.type === 'network' || err.type === 'server-error') {
+      scheduleRetry(`Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`);
+    } else if (!isSilentReconnect) {
+      msgEl.textContent = `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
     }
   });
 }
@@ -1222,7 +1333,7 @@ function joinAsStudent() {
   myName = document.getElementById('s-name').value.trim() || 'Hero';
   if (!code) { document.getElementById('s-join-msg').textContent = 'Enter the Room Code!'; return; }
   localStorage.setItem('boltquiz_student_profile', JSON.stringify({ name: myName, avatar: myAvatar, roomCode: code }));
-  connectStudentPeer(code, false);
+  connectStudentPeer(code, false, 0);
 }
 
 let lastStudentQ=null, studentPacing='wait';
@@ -1236,10 +1347,14 @@ function renderStudentControls(q){
 }
 
 function handleStudentData(msg){
+  if(!msg || typeof msg !== 'object') return;
+  lastPongAt = Date.now();
   if(msg.type==='pong') return;
+
   const puWrap=document.getElementById('s-powerup-unlock');
   const dBtn=document.getElementById('s-double-btn');
   const sBtn=document.getElementById('s-shield-btn');
+  const sImg=document.getElementById('s-q-img');
 
   if(msg.type==='joined'){
     document.getElementById('s-score-badge').textContent=(msg.score||0)+' pts';
@@ -1252,6 +1367,10 @@ function handleStudentData(msg){
     if(studentPacing==='independent'){lb.style.display='inline-flex';lb.textContent=`Loop ${msg.loop||1} • Q${msg.qPos||1}/${msg.qTotal||1}`;}
     else lb.style.display='none';
     document.getElementById('s-prompt').textContent=msg.q.text;
+    if(sImg){
+      if(msg.q.img){sImg.src=msg.q.img;sImg.style.display='block';}
+      else{sImg.removeAttribute('src');sImg.style.display='none';}
+    }
     renderStudentControls(msg.q);
   }else if(msg.type==='locked'){
     document.getElementById('s-scramble-slots').style.display='none';
@@ -1286,6 +1405,7 @@ function handleStudentData(msg){
   }else if(msg.type==='ended'){
     clearInterval(studentHeartbeat);sfx.win();burstConfetti(80);
     puWrap.style.display='none';
+    if(sImg){sImg.removeAttribute('src');sImg.style.display='none';}
     document.getElementById('s-scramble-slots').style.display='none';
     document.getElementById('s-scramble-tiles').style.display='none';
     document.getElementById('s-feedback').textContent='';
@@ -1296,11 +1416,101 @@ function handleStudentData(msg){
 
 function activateStudentDouble(){myDoubleArmed=true;myPowerDouble=false;flashLightning();document.getElementById('s-double-btn').style.display='none';}
 function activateStudentShield(){myShieldArmed=true;myPowerShield=false;sfx.freeze();document.getElementById('s-shield-btn').style.display='none';}
-function submitStudentAnswer(val){if(!studentConn)return;initAudio();studentConn.send({type:'answer',value:val,doublePts:myDoubleArmed,shield:myShieldArmed});myDoubleArmed=false;myShieldArmed=false;document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Locking in...</p>';}
-function skipStudentQuestion(){if(!studentConn)return;studentConn.send({type:'skip'});document.getElementById('s-controls').innerHTML='<p style="color:var(--muted);font-weight:900;font-size:1.05rem;">Skipping...</p>';}
+function submitStudentAnswer(val){if(!studentConn||!studentConn.open){document.getElementById('s-feedback').textContent='Reconnecting... please try again in a second.';return;}initAudio();studentConn.send({type:'answer',value:val,doublePts:myDoubleArmed,shield:myShieldArmed});myDoubleArmed=false;myShieldArmed=false;document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Locking in...</p>';}
+function skipStudentQuestion(){if(!studentConn||!studentConn.open)return;studentConn.send({type:'skip'});document.getElementById('s-controls').innerHTML='<p style="color:var(--muted);font-weight:900;font-size:1.05rem;">Skipping...</p>';}
 
-function connectRemote(){const code=document.getElementById('r-code').value.trim().toUpperCase();if(!code)return;document.getElementById('r-status').textContent='Connecting...';const rp=new Peer(undefined, PEER_CONFIG);rp.on('open',()=>{remoteConn=rp.connect('BOLTQUIZ-'+code,{reliable:true});remoteConn.on('open',()=>{document.getElementById('r-status').textContent='Connected to '+code;document.getElementById('r-pad').style.display='flex';});});}
-function sendRemote(cmd){if(remoteConn)remoteConn.send({type:'remote-cmd',cmd});}
+// === TEACHER REMOTE (HARDENED) ===
+function connectRemote(attempt = 0) {
+  const maxAttempts = 3;
+  const attemptId = ++remoteConnectAttemptId;
+  clearTimeout(remoteRetryTimer);
+
+  const code = document.getElementById('r-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const statusEl = document.getElementById('r-status');
+  if (!code) { statusEl.textContent = 'Enter the Room Code!'; return; }
+  statusEl.style.color = 'var(--gold)';
+  statusEl.textContent = attempt === 0 ? `Connecting to ${code}...` : `Retrying remote (${attempt + 1}/${maxAttempts})...`;
+
+  if (window._remotePeer) {
+    try { window._remotePeer.removeAllListeners(); window._remotePeer.destroy(); } catch {}
+    window._remotePeer = null;
+  }
+  if (remoteConn) {
+    try { remoteConn.removeAllListeners(); remoteConn.close(); } catch {}
+    remoteConn = null;
+  }
+
+  const rp = new Peer(undefined, PEER_CONFIG);
+  window._remotePeer = rp;
+  let connected = false;
+  let retryScheduled = false;
+
+  const scheduleRetry = (msg) => {
+    if (attemptId !== remoteConnectAttemptId || connected || retryScheduled) return;
+    if (attempt + 1 < maxAttempts) {
+      retryScheduled = true;
+      remoteRetryTimer = setTimeout(() => {
+        if (attemptId === remoteConnectAttemptId && !connected) connectRemote(attempt + 1);
+      }, 1000 + attempt * 600);
+    } else {
+      statusEl.style.color = 'var(--coral)';
+      statusEl.textContent = msg;
+    }
+  };
+
+  rp.on('open', () => {
+    if (attemptId !== remoteConnectAttemptId || rp.destroyed) return;
+    const connOpts = attempt === 0 ? { serialization: 'json' } : {};
+    const conn = rp.connect('BOLTQUIZ-' + code, connOpts);
+    remoteConn = conn;
+
+    const timeout = setTimeout(() => {
+      if (attemptId !== remoteConnectAttemptId || connected) return;
+      try { conn.close(); } catch {}
+      scheduleRetry(`Remote connection timed out. Check Wi-Fi and tap Connect Remote.`);
+    }, 5500);
+
+    conn.on('open', () => {
+      if (attemptId !== remoteConnectAttemptId) {
+        try { conn.close(); } catch {}
+        return;
+      }
+      clearTimeout(timeout);
+      connected = true;
+      statusEl.style.color = 'var(--emerald)';
+      statusEl.textContent = 'Connected to ' + code;
+      document.getElementById('r-pad').style.display = 'flex';
+    });
+
+    conn.on('close', () => {
+      if (attemptId !== remoteConnectAttemptId) return;
+      if (connected) {
+        statusEl.style.color = 'var(--gold)';
+        statusEl.textContent = 'Remote disconnected. Tap Connect Remote to rejoin.';
+      } else {
+        clearTimeout(timeout);
+        scheduleRetry(`Remote closed before connecting.`);
+      }
+    });
+
+    conn.on('error', (e) => {
+      if (attemptId !== remoteConnectAttemptId || connected) return;
+      clearTimeout(timeout);
+      scheduleRetry(`Remote failed (${e.type || 'webrtc'}). Check Wi-Fi and tap Connect Remote.`);
+    });
+  });
+
+  rp.on('error', (err) => {
+    if (attemptId !== remoteConnectAttemptId || connected) return;
+    if (err.type === 'peer-unavailable') {
+      scheduleRetry(`Room "${code}" not found. Tap "Refresh Room" on the host.`);
+    } else {
+      scheduleRetry(`Remote error (${err.type}). Check Wi-Fi and try again.`);
+    }
+  });
+}
+
+function sendRemote(cmd){if(remoteConn&&remoteConn.open)remoteConn.send({type:'remote-cmd',cmd});}
 
 window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.code==='Space'&&document.getElementById('screen-host-game').classList.contains('active')){e.preventDefault();togglePause();}else if((e.key==='l'||e.key==='L')&&document.getElementById('screen-host-game').classList.contains('active')&&pacingMode==='wait')revealLearningTime();else if(e.key==='ArrowRight'&&document.getElementById('screen-host-game').classList.contains('active')&&pacingMode==='wait')nextQuestion();else if(e.key==='m'||e.key==='M')toggleAudio();});
 const params=new URLSearchParams(location.search);if(params.get('join')){document.getElementById('s-code').value=params.get('join').toUpperCase();showScreen('student-join');}if(params.get('remote')){document.getElementById('r-code').value=params.get('remote').toUpperCase();showScreen('remote-join');}
