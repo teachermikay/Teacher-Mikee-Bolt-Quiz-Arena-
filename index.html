@@ -465,22 +465,9 @@
 </div>
 
 <script>
-// === SAFE STORAGE HELPERS (Prevents iOS Safari Private Browsing Crashes) ===
-const _memStore = {};
-function safeStorageGet(key) {
-  try { return localStorage.getItem(key); } catch { return _memStore[key] ?? null; }
-}
-function safeStorageSet(key, val) {
-  try { localStorage.setItem(key, val); } catch { _memStore[key] = String(val); }
-}
-
-// === PEERJS & WEBRTC CONFIG (Consistent JSON + Free STUN + Optional Self-Configured TURN) ===
-// Do NOT commit private permanent TURN API keys to a public GitHub repo.
-// If you create a free Open Relay account (https://www.metered.ca/tools/openrelay/),
-// add your turn:/turns: entries inside OPTIONAL_TURN_SERVERS locally for testing.
-const OPTIONAL_TURN_SERVERS = [];
-const DATA_CONN_OPTS = { serialization: 'json' }; // Consistent across ALL attempts, never revert to BinaryPack on Safari
-
+// === PEERJS & WEBRTC CONFIG (Free STUN + Optional Self-Configured TURN) ===
+// Note: Do NOT commit private TURN API keys to a public GitHub repo.
+// To add your own free TURN credentials locally, push a { urls, username, credential } object into iceServers.
 const PEER_CONFIG = {
   debug: 0,
   config: {
@@ -490,24 +477,10 @@ const PEER_CONFIG = {
       { urls: 'stun:stun.cloudflare.com:3478' },
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:stun.stunprotocol.org:3478' },
-      ...OPTIONAL_TURN_SERVERS
+      { urls: 'stun:stun.stunprotocol.org:3478' }
     ]
   }
 };
-
-function attachWebRTCDebug(label, conn) {
-  try {
-    const pc = conn && conn.peerConnection;
-    if (!pc) return;
-    pc.addEventListener('iceconnectionstatechange', () => {
-      console.debug(`[BQ:${label}] iceConnectionState=${pc.iceConnectionState}, connectionState=${pc.connectionState}, signalingState=${pc.signalingState}`);
-    });
-    pc.addEventListener('icegatheringstatechange', () => {
-      console.debug(`[BQ:${label}] iceGatheringState=${pc.iceGatheringState}`);
-    });
-  } catch {}
-}
 
 // === SCREEN WAKE LOCK (Prevents Host Tab Sleeping) ===
 let wakeLock = null;
@@ -519,6 +492,14 @@ async function requestHostWakeLock() {
     }
   } catch {}
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && gameMode === 'live') requestHostWakeLock();
+  if (document.visibilityState === 'visible' && studentRoomCode && document.getElementById('screen-student-play').classList.contains('active')) {
+    if (!studentConn || !studentConn.open || Date.now() - lastPongAt > 12000) {
+      connectStudentPeer(studentRoomCode, true);
+    }
+  }
+});
 
 // === EMBERS ===
 (function(){const l=document.getElementById('sparks-layer');for(let i=0;i<26;i++){const s=document.createElement('div');s.className='spark'+(i%2===0?' ice':'');s.style.left=Math.random()*100+'vw';s.style.animationDuration=(5+Math.random()*7)+'s';s.style.animationDelay=(Math.random()*6)+'s';l.appendChild(s);}})();
@@ -573,7 +554,7 @@ const DEFAULT_DECK = [
   { type:'mc', text:'What is the English word for "貓頭鷹"?', options:['Eagle','Owl','Duck','Sparrow'], answer:1, time:20, img:'' },
   { type:'short', text:'Type one English word for your favorite fruit!', options:[], answer:'', time:25, img:'' }
 ];
-let deck = JSON.parse(safeStorageGet('boltquiz_deck')||'null') || JSON.parse(JSON.stringify(DEFAULT_DECK));
+let deck = JSON.parse(localStorage.getItem('boltquiz_deck')||'null') || JSON.parse(JSON.stringify(DEFAULT_DECK));
 let activeDeck=deck, missedQuestions=[], qOutcomes=[], pendingImport=[];
 let gameMode='live', pendingMode='live', pacingMode='wait', selectedTime=20, selectedTotalMin=5, selectedTeams=2, powerupsOn=true, retryOn=true, autoRevealOn=true;
 let peer=null, roomCode='', hostConns={}, players={}, currentQ=-1, qTimer=null, timeLeft=20, maxTime=20, paused=false, phase='lobby', answersThisQ={}, triesThisQ={}, pendingResults={};
@@ -581,55 +562,27 @@ let soloDoubleArmed=false, soloShieldArmed=false, teamTurnIdx=0, teamList=[];
 let studentConn=null, studentHeartbeat=null, studentRoomCode='', remoteConn=null, myAvatar=0, myName='Hero', myPowerDouble=false, myPowerShield=false, myDoubleArmed=false, myShieldArmed=false, builderImgData='';
 let hostScrambleWord=[], hostScramblePicked=[], studentScrambleWord=[], studentScramblePicked=[];
 let botSprintTimer=null;
-
-// Connection management state (single-flight guards + generation IDs)
-let lastPongAt = 0, lastRttMs = 0, pingSeq = 0, pendingPingSeq = 0, pendingPingTs = 0;
-let studentConnectAttemptId = 0, studentRetryTimer = null, studentConnecting = false;
-let remoteConnectAttemptId = 0, remoteRetryTimer = null, remoteConnecting = false;
-
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    if (gameMode === 'live') requestHostWakeLock();
-    if (studentRoomCode && document.getElementById('screen-student-play').classList.contains('active')) {
-      const stale = (Date.now() - lastPongAt) > 15000;
-      if (!studentConnecting && !studentRetryTimer && (!studentConn || !studentConn.open || stale)) {
-        connectStudentPeer(studentRoomCode, true, 0);
-      } else if (studentConn && studentConn.open && !studentHeartbeat) {
-        startStudentHeartbeat(studentRoomCode);
-      }
-    }
-  } else if (document.visibilityState === 'hidden') {
-    if (studentHeartbeat) { clearInterval(studentHeartbeat); studentHeartbeat = null; }
-  }
-});
+let lastPongAt = 0, studentConnectAttemptId = 0, studentRetryTimer = null, remoteConnectAttemptId = 0, remoteRetryTimer = null;
 
 function getStudentId() {
-  let sid = safeStorageGet('boltquiz_student_id');
+  let sid = localStorage.getItem('boltquiz_student_id');
   if (!sid) {
     sid = 'stu-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-    safeStorageSet('boltquiz_student_id', sid);
+    localStorage.setItem('boltquiz_student_id', sid);
   }
   return sid;
 }
 
-function saveDeck(){safeStorageSet('boltquiz_deck',JSON.stringify(deck));updateHomeDeckBadge();}
+function saveDeck(){localStorage.setItem('boltquiz_deck',JSON.stringify(deck));updateHomeDeckBadge();}
 function showScreen(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+id).classList.add('active');
   document.body.classList.toggle('home-mode', id==='home');
   document.body.classList.toggle('student-mode', id==='student-join' || id==='student-play');
-  if(id!=='student-play' && studentHeartbeat){ clearInterval(studentHeartbeat); studentHeartbeat=null; }
   if(id==='builder')renderDeck();
   if(id==='student-join')prefillSavedStudent();
 }
-function goHome(){
-  clearInterval(qTimer);clearInterval(botSprintTimer);
-  if(studentHeartbeat){clearInterval(studentHeartbeat);studentHeartbeat=null;}
-  if(studentRetryTimer){clearTimeout(studentRetryTimer);studentRetryTimer=null;}
-  if(remoteRetryTimer){clearTimeout(remoteRetryTimer);remoteRetryTimer=null;}
-  studentConnecting=false;remoteConnecting=false;
-  stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');
-}
+function goHome(){clearInterval(qTimer);clearInterval(botSprintTimer);clearInterval(studentHeartbeat);clearTimeout(studentRetryTimer);clearTimeout(remoteRetryTimer);stopBGM();phase='lobby';updateHomeDeckBadge();showScreen('home');}
 function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(m=>m.classList.remove('open'));}
 
 function formatMMSS(sec){const s=Math.max(0,sec);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
@@ -1041,7 +994,6 @@ function startHostSession(preservePlayers = false) {
       document.getElementById('host-status').textContent = 'Connection issue (' + err.type + ') — tap Refresh Room.';
     });
     peer.on('connection', conn => {
-      attachWebRTCDebug('host-in', conn);
       conn.on('data', msg => handleHostMessage(conn, msg));
       conn.on('close', () => { delete hostConns[conn.peer]; });
       conn.on('error', () => { delete hostConns[conn.peer]; });
@@ -1061,10 +1013,7 @@ function sendNextIndependentQ(conn,p){
 
 function handleHostMessage(conn,msg){
   if(!msg || typeof msg !== 'object') return;
-  if(msg.type==='ping'){
-    try { conn.send({ type:'pong', seq: msg.seq || 0, ts: msg.ts || 0, serverTs: Date.now() }); } catch {}
-    return;
-  }
+  if(msg.type==='ping'){ try{conn.send({type:'pong', ts: Date.now()});}catch{} return; }
   if(msg.type==='join'){
     hostConns[conn.peer]=conn;
     const sid = msg.studentId || '';
@@ -1246,42 +1195,28 @@ function revealLearningTime(){
 
 function renderLeaderboard(){const sorted=Object.values(players).sort((a,b)=>b.score-a.score),maxS=Math.max(sorted[0]?.score||0,1000);document.getElementById('h-leaderboard').innerHTML=sorted.slice(0,8).map((p,i)=>`<div class="lb-row ${i===0?'top1':''}"><div class="lb-row-top"><span class="lb-name"><span style="width:20px;height:20px;display:inline-block;">${AVATARS[p.avatar]?.svg||''}</span>#${i+1} ${p.name}${pacingMode==='independent'?`<span class="q-progress-mini">Q${p.answered||0}</span>`:''}</span><span style="color:var(--gold);">${p.score}</span></div><div class="lb-track"><div class="lb-bar" style="width:${Math.max(4,Math.round((p.score/maxS)*100))}%"></div></div></div>`).join('');}
 
-function endGame(){clearInterval(qTimer);clearInterval(botSprintTimer);phase='ended';stopBGM();sfx.win();burstConfetti(150);const sorted=Object.values(players).sort((a,b)=>b.score-a.score);safeStorageSet('boltquiz_last_results',JSON.stringify(sorted));document.getElementById('replay-missed-btn').style.display=missedQuestions.length?'inline-flex':'none';renderResults(sorted);showScreen('results');sorted.forEach((p,idx)=>{if(hostConns[p.id])hostConns[p.id].send({type:'ended',rank:idx+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});});}
+function endGame(){clearInterval(qTimer);clearInterval(botSprintTimer);phase='ended';stopBGM();sfx.win();burstConfetti(150);const sorted=Object.values(players).sort((a,b)=>b.score-a.score);localStorage.setItem('boltquiz_last_results',JSON.stringify(sorted));document.getElementById('replay-missed-btn').style.display=missedQuestions.length?'inline-flex':'none';renderResults(sorted);showScreen('results');sorted.forEach((p,idx)=>{if(hostConns[p.id])hostConns[p.id].send({type:'ended',rank:idx+1,total:sorted.length,score:p.score,correct:p.correct,wrong:p.wrong,name:p.name,avatar:p.avatar});});}
 function replayMissed(){if(!missedQuestions.length)return;activeDeck=[...missedQuestions];missedQuestions=[];qOutcomes=[];pacingMode='wait';currentQ=-1;nextQuestion();}
-function showLastResults(){const saved=JSON.parse(safeStorageGet('boltquiz_last_results')||'[]');if(!saved.length)return alert('No saved scores yet!');renderResults(saved);showScreen('results');}
+function showLastResults(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]');if(!saved.length)return alert('No saved scores yet!');renderResults(saved);showScreen('results');}
 function renderResults(sorted){const top3=[sorted[1],sorted[0],sorted[2]].filter(Boolean);document.getElementById('podium').innerHTML=top3.map(p=>{const r=sorted.indexOf(p)+1;return`<div class="podium-slot podium-${r}"><div style="font-size:1.3rem;font-weight:900;">#${r}</div><div style="width:46px;height:46px;margin:4px auto;">${AVATARS[p.avatar]?.svg||''}</div><div style="font-weight:900;font-size:0.95rem;">${p.name}</div><div style="color:var(--gold);font-weight:900;font-size:1.05rem;">${p.score}</div></div>`;}).join('');document.getElementById('results-tbody').innerHTML=sorted.map((p,i)=>`<tr><td><b>#${i+1}</b></td><td><div style="width:30px;height:30px;">${AVATARS[p.avatar]?.svg||''}</div></td><td>${p.name}</td><td style="color:var(--emerald)"><b>${p.correct}</b></td><td style="color:var(--coral)"><b>${p.wrong}</b></td><td><b>${p.score}</b></td></tr>`).join('');}
-function exportResultsCSV(){const saved=JSON.parse(safeStorageGet('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
+function exportResultsCSV(){const saved=JSON.parse(localStorage.getItem('boltquiz_last_results')||'[]'),rows=[['Rank','Player','Correct','Wrong','Total Score'],...saved.map((p,i)=>[i+1,p.name,p.correct,p.wrong,p.score])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='boltquiz-scores.csv';a.click();}
 
-// === STUDENT JOIN, SEQUENCE HEARTBEAT & SINGLE-FLIGHT RECONNECT ===
+// === STUDENT JOIN & RELIABLE HEARTBEAT / RECONNECT ===
 document.getElementById('avatar-picker').innerHTML=AVATARS.map((a,i)=>`<div class="avatar-opt ${i===0?'selected':''}" onclick="selectAvatar(${i},this)">${a.svg}<div style="font-size:0.7rem;font-weight:800;">${a.name}</div></div>`).join('');
 function selectAvatar(i,el){myAvatar=i;document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');}
-function prefillSavedStudent(){
-  try {
-    const saved = JSON.parse(safeStorageGet('boltquiz_student_profile') || 'null');
-    if (!saved) return;
-    if (!document.getElementById('s-name').value && saved.name) document.getElementById('s-name').value = saved.name;
-    if (typeof saved.avatar === 'number') {
-      myAvatar = saved.avatar;
-      document.querySelectorAll('.avatar-opt').forEach((o,i) => o.classList.toggle('selected', i === myAvatar));
-    }
-  } catch {}
-}
+function prefillSavedStudent(){const saved=JSON.parse(localStorage.getItem('boltquiz_student_profile')||'null');if(!saved)return;if(!document.getElementById('s-name').value&&saved.name)document.getElementById('s-name').value=saved.name;if(typeof saved.avatar==='number'){myAvatar=saved.avatar;document.querySelectorAll('.avatar-opt').forEach((o,i)=>o.classList.toggle('selected',i===myAvatar));}}
 
 function startStudentHeartbeat(code) {
-  if (studentHeartbeat) clearInterval(studentHeartbeat);
+  clearInterval(studentHeartbeat);
   lastPongAt = Date.now();
   studentHeartbeat = setInterval(() => {
     if (!document.getElementById('screen-student-play').classList.contains('active')) {
       clearInterval(studentHeartbeat);
-      studentHeartbeat = null;
       return;
     }
-    if (studentConnecting || studentRetryTimer) return;
-    const stale = (Date.now() - lastPongAt) > 15000;
+    const stale = (Date.now() - lastPongAt) > 12000;
     if (studentConn && studentConn.open && !stale) {
-      pendingPingSeq = ++pingSeq;
-      pendingPingTs = Date.now();
-      try { studentConn.send({ type: 'ping', seq: pendingPingSeq, ts: pendingPingTs }); } catch {}
+      try { studentConn.send({ type: 'ping' }); } catch {}
     } else if (studentRoomCode === code) {
       const fb = document.getElementById('s-feedback');
       if (fb) {
@@ -1294,13 +1229,9 @@ function startStudentHeartbeat(code) {
 }
 
 function connectStudentPeer(code, isSilentReconnect = false, attempt = 0) {
-  // Single-flight guard: prevent overlapping automatic reconnects
-  if (isSilentReconnect && attempt === 0 && (studentConnecting || studentRetryTimer)) return;
-
   const maxAttempts = 4;
   const attemptId = ++studentConnectAttemptId;
-  if (studentRetryTimer) { clearTimeout(studentRetryTimer); studentRetryTimer = null; }
-  studentConnecting = true;
+  clearTimeout(studentRetryTimer);
 
   const msgEl = document.getElementById('s-join-msg');
   if (!isSilentReconnect) {
@@ -1316,61 +1247,46 @@ function connectStudentPeer(code, isSilentReconnect = false, attempt = 0) {
     studentConn = null;
   }
 
-  if (typeof Peer === 'undefined') {
-    studentConnecting = false;
-    if (!isSilentReconnect) msgEl.textContent = 'PeerJS failed to load. Check internet connection.';
-    return;
-  }
-
   const sp = new Peer(undefined, PEER_CONFIG);
   window._studentPeer = sp;
   let connected = false;
   let retryScheduled = false;
-  let openTimer = null;
 
   const scheduleRetry = (reasonText) => {
     if (attemptId !== studentConnectAttemptId || connected || retryScheduled) return;
-    if (openTimer) { clearTimeout(openTimer); openTimer = null; }
     if (attempt + 1 < maxAttempts) {
       retryScheduled = true;
-      studentConnecting = false;
-      const delay = Math.min(1500 * Math.pow(1.4, attempt), 4000);
+      const delay = Math.min(1200 + attempt * 600, 2600);
       studentRetryTimer = setTimeout(() => {
-        studentRetryTimer = null;
         if (attemptId === studentConnectAttemptId && !connected) {
           connectStudentPeer(code, isSilentReconnect, attempt + 1);
         }
       }, delay);
-    } else {
-      studentConnecting = false;
-      if (!isSilentReconnect) {
-        msgEl.textContent = reasonText || `Could not reach room "${code}". Check Wi-Fi or ask teacher to refresh.`;
-      }
+    } else if (!isSilentReconnect) {
+      msgEl.textContent = reasonText || `Could not reach room "${code}". Check Wi-Fi or ask teacher to refresh.`;
     }
   };
 
   sp.on('open', () => {
     if (attemptId !== studentConnectAttemptId || sp.destroyed) return;
-    // Always use consistent JSON serialization on Safari & Android (never revert to BinaryPack)
-    const conn = sp.connect('BOLTQUIZ-' + code, DATA_CONN_OPTS);
+    // Omit reliable:true to prevent PeerJS BinaryPack negotiation-failed on iPadOS/iOS Safari
+    const connOpts = attempt === 0 ? { serialization: 'json' } : {};
+    const conn = sp.connect('BOLTQUIZ-' + code, connOpts);
     studentConn = conn;
-    attachWebRTCDebug('student', conn);
 
-    // 12s timeout gives iOS Safari adequate time to finish ICE negotiation on Wi-Fi
-    openTimer = setTimeout(() => {
+    const timeout = setTimeout(() => {
       if (attemptId !== studentConnectAttemptId || connected) return;
       try { conn.close(); } catch {}
       scheduleRetry(`Still waiting on network… School Wi-Fi may block P2P; try a phone hotspot.`);
-    }, 12000);
+    }, 4500);
 
     conn.on('open', () => {
       if (attemptId !== studentConnectAttemptId) {
         try { conn.close(); } catch {}
         return;
       }
-      if (openTimer) { clearTimeout(openTimer); openTimer = null; }
+      clearTimeout(timeout);
       connected = true;
-      studentConnecting = false;
       lastPongAt = Date.now();
       studentRoomCode = code;
       msgEl.textContent = '';
@@ -1385,18 +1301,13 @@ function connectStudentPeer(code, isSilentReconnect = false, attempt = 0) {
     conn.on('close', () => {
       if (attemptId !== studentConnectAttemptId) return;
       if (!connected) {
+        clearTimeout(timeout);
         scheduleRetry(`Connection closed. Tap Enter Arena to retry.`);
-      } else {
-        const fb = document.getElementById('s-feedback');
-        if (fb && document.getElementById('screen-student-play').classList.contains('active')) {
-          fb.style.color = 'var(--gold)';
-          fb.textContent = 'Connection lost. Reconnecting...';
-        }
-        connectStudentPeer(code, true, 0);
       }
     });
     conn.on('error', (e) => {
       if (attemptId !== studentConnectAttemptId || connected) return;
+      clearTimeout(timeout);
       scheduleRetry(`Connection blocked (${e.type || 'webrtc'}). Try same Wi-Fi or a phone hotspot.`);
     });
   });
@@ -1407,9 +1318,8 @@ function connectStudentPeer(code, isSilentReconnect = false, attempt = 0) {
       scheduleRetry(`Room "${code}" not found. Tap "Refresh Room" on the host.`);
     } else if (err.type === 'negotiation-failed' || err.type === 'network' || err.type === 'server-error') {
       scheduleRetry(`Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`);
-    } else {
-      studentConnecting = false;
-      if (!isSilentReconnect) msgEl.textContent = `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
+    } else if (!isSilentReconnect) {
+      msgEl.textContent = `Connection error (${err.type}). Check Wi-Fi and tap Enter Arena.`;
     }
   });
 }
@@ -1422,7 +1332,7 @@ function joinAsStudent() {
   const code = document.getElementById('s-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   myName = document.getElementById('s-name').value.trim() || 'Hero';
   if (!code) { document.getElementById('s-join-msg').textContent = 'Enter the Room Code!'; return; }
-  safeStorageSet('boltquiz_student_profile', JSON.stringify({ name: myName, avatar: myAvatar, roomCode: code }));
+  localStorage.setItem('boltquiz_student_profile', JSON.stringify({ name: myName, avatar: myAvatar, roomCode: code }));
   connectStudentPeer(code, false, 0);
 }
 
@@ -1438,13 +1348,8 @@ function renderStudentControls(q){
 
 function handleStudentData(msg){
   if(!msg || typeof msg !== 'object') return;
-  if(msg.type==='pong'){
-    if(!msg.seq || msg.seq >= pendingPingSeq){
-      lastPongAt = Date.now();
-      if(msg.ts) lastRttMs = Math.max(0, lastPongAt - msg.ts);
-    }
-    return;
-  }
+  lastPongAt = Date.now();
+  if(msg.type==='pong') return;
 
   const puWrap=document.getElementById('s-powerup-unlock');
   const dBtn=document.getElementById('s-double-btn');
@@ -1498,8 +1403,7 @@ function handleStudentData(msg){
       box.innerHTML=`<div class="standing-card" style="padding:28px;border:3px solid var(--coral);background:rgba(255,71,87,0.16);"><div style="font-size:clamp(1.6rem,4.5dvh,2.6rem);font-weight:900;color:var(--coral);">${msg.timedOut ? '⏰ TIME\'S UP' : '❌ NOT QUITE'}</div><div style="font-size:clamp(2.2rem,7dvh,3.8rem);font-weight:900;color:#fff;margin:10px 0;">+0 pts</div>${msg.correctAnswer?`<div style="font-size:clamp(1.05rem,2.8dvh,1.35rem);font-weight:800;color:var(--emerald);margin-bottom:6px;">Correct Answer: ${msg.correctAnswer}</div>`:''}<div style="font-size:clamp(1rem,2.6dvh,1.25rem);font-weight:800;color:var(--muted);">Total: ${msg.score} pts</div></div>`;
     }
   }else if(msg.type==='ended'){
-    if(studentHeartbeat){clearInterval(studentHeartbeat);studentHeartbeat=null;}
-    sfx.win();burstConfetti(80);
+    clearInterval(studentHeartbeat);sfx.win();burstConfetti(80);
     puWrap.style.display='none';
     if(sImg){sImg.removeAttribute('src');sImg.style.display='none';}
     document.getElementById('s-scramble-slots').style.display='none';
@@ -1515,17 +1419,15 @@ function activateStudentShield(){myShieldArmed=true;myPowerShield=false;sfx.free
 function submitStudentAnswer(val){if(!studentConn||!studentConn.open){document.getElementById('s-feedback').textContent='Reconnecting... please try again in a second.';return;}initAudio();studentConn.send({type:'answer',value:val,doublePts:myDoubleArmed,shield:myShieldArmed});myDoubleArmed=false;myShieldArmed=false;document.getElementById('s-controls').innerHTML='<p style="color:var(--cyan);font-weight:900;font-size:1.1rem;">Locking in...</p>';}
 function skipStudentQuestion(){if(!studentConn||!studentConn.open)return;studentConn.send({type:'skip'});document.getElementById('s-controls').innerHTML='<p style="color:var(--muted);font-weight:900;font-size:1.05rem;">Skipping...</p>';}
 
-// === TEACHER REMOTE (SAFARI-HARDENED, CONSISTENT JSON) ===
+// === TEACHER REMOTE (HARDENED) ===
 function connectRemote(attempt = 0) {
-  if (attempt === 0 && remoteConnecting) return;
   const maxAttempts = 3;
   const attemptId = ++remoteConnectAttemptId;
-  if (remoteRetryTimer) { clearTimeout(remoteRetryTimer); remoteRetryTimer = null; }
-  remoteConnecting = true;
+  clearTimeout(remoteRetryTimer);
 
   const code = document.getElementById('r-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   const statusEl = document.getElementById('r-status');
-  if (!code) { remoteConnecting = false; statusEl.textContent = 'Enter the Room Code!'; return; }
+  if (!code) { statusEl.textContent = 'Enter the Room Code!'; return; }
   statusEl.style.color = 'var(--gold)';
   statusEl.textContent = attempt === 0 ? `Connecting to ${code}...` : `Retrying remote (${attempt + 1}/${maxAttempts})...`;
 
@@ -1542,20 +1444,15 @@ function connectRemote(attempt = 0) {
   window._remotePeer = rp;
   let connected = false;
   let retryScheduled = false;
-  let openTimer = null;
 
   const scheduleRetry = (msg) => {
     if (attemptId !== remoteConnectAttemptId || connected || retryScheduled) return;
-    if (openTimer) { clearTimeout(openTimer); openTimer = null; }
     if (attempt + 1 < maxAttempts) {
       retryScheduled = true;
-      remoteConnecting = false;
       remoteRetryTimer = setTimeout(() => {
-        remoteRetryTimer = null;
         if (attemptId === remoteConnectAttemptId && !connected) connectRemote(attempt + 1);
-      }, 1500 + attempt * 800);
+      }, 1000 + attempt * 600);
     } else {
-      remoteConnecting = false;
       statusEl.style.color = 'var(--coral)';
       statusEl.textContent = msg;
     }
@@ -1563,24 +1460,23 @@ function connectRemote(attempt = 0) {
 
   rp.on('open', () => {
     if (attemptId !== remoteConnectAttemptId || rp.destroyed) return;
-    const conn = rp.connect('BOLTQUIZ-' + code, DATA_CONN_OPTS);
+    const connOpts = attempt === 0 ? { serialization: 'json' } : {};
+    const conn = rp.connect('BOLTQUIZ-' + code, connOpts);
     remoteConn = conn;
-    attachWebRTCDebug('remote', conn);
 
-    openTimer = setTimeout(() => {
+    const timeout = setTimeout(() => {
       if (attemptId !== remoteConnectAttemptId || connected) return;
       try { conn.close(); } catch {}
       scheduleRetry(`Remote connection timed out. Check Wi-Fi and tap Connect Remote.`);
-    }, 12000);
+    }, 5500);
 
     conn.on('open', () => {
       if (attemptId !== remoteConnectAttemptId) {
         try { conn.close(); } catch {}
         return;
       }
-      if (openTimer) { clearTimeout(openTimer); openTimer = null; }
+      clearTimeout(timeout);
       connected = true;
-      remoteConnecting = false;
       statusEl.style.color = 'var(--emerald)';
       statusEl.textContent = 'Connected to ' + code;
       document.getElementById('r-pad').style.display = 'flex';
@@ -1592,12 +1488,14 @@ function connectRemote(attempt = 0) {
         statusEl.style.color = 'var(--gold)';
         statusEl.textContent = 'Remote disconnected. Tap Connect Remote to rejoin.';
       } else {
+        clearTimeout(timeout);
         scheduleRetry(`Remote closed before connecting.`);
       }
     });
 
     conn.on('error', (e) => {
       if (attemptId !== remoteConnectAttemptId || connected) return;
+      clearTimeout(timeout);
       scheduleRetry(`Remote failed (${e.type || 'webrtc'}). Check Wi-Fi and tap Connect Remote.`);
     });
   });
